@@ -1,0 +1,15 @@
+# Build outputs
+/bin/
+
+# Node dependencies; the compiled CSS and vendored htmx are committed
+/node_modules/
+
+# Go test and coverage artifacts
+*.test
+/coverage.out
+
+# Local environment and editor files
+.env
+.DS_Store
+.idea/
+.vscode/

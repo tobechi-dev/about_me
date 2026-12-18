@@ -1,0 +1,19 @@
+{
+  "name": "about-me-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Frontend build tooling for the portfolio application.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "css": "tailwindcss -i ./assets/css/app.css -o ./web/static/css/app.css --minify",
+    "css:watch": "tailwindcss -i ./assets/css/app.css -o ./web/static/css/app.css --watch",
+    "vendor:htmx": "node ./scripts/vendor-htmx.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "htmx.org": "2.0.11",
+    "tailwindcss": "4.3.5"
+  }
+}

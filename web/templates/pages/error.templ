@@ -1,0 +1,14 @@
+package pages
+
+import "strconv"
+
+templ ErrorPage(status int, title string, message string) {
+	<section class="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-24">
+		<p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{ strconv.Itoa(status) }</p>
+		<h1 class="text-4xl font-semibold tracking-tight text-slate-900">{ title }</h1>
+		<p class="max-w-2xl text-lg leading-8 text-slate-600">{ message }</p>
+		<p>
+			<a href="/" class="text-sm font-medium text-slate-900 underline underline-offset-4">Return home</a>
+		</p>
+	</section>
+}

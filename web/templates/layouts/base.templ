@@ -1,0 +1,30 @@
+package layouts
+
+import "github.com/tobechi-dev/about_me.git/web/templates/components"
+
+// Base is the document shell used for complete page responses. Fragment
+// responses render the page content without this shell.
+templ Base(title string, description string, content Component, assetURL func(string) string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="description" content={ description }/>
+			<meta name="htmx-config" content={ htmxConfig }/>
+			<title>{ title }</title>
+			<link rel="stylesheet" href={ assetURL("/static/css/app.css") }/>
+			<script src={ assetURL("/static/js/htmx.min.js") } defer></script>
+		</head>
+		<body class="min-h-screen bg-white text-slate-900 antialiased">
+			<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-white">
+				Skip to content
+			</a>
+			@components.SiteHeader()
+			<main id="main">
+				@content
+			</main>
+			@components.SiteFooter()
+		</body>
+	</html>
+}

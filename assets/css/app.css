@@ -1,0 +1,28 @@
+@import "tailwindcss" source(none);
+
+/*
+ * Tailwind v4 scans these sources explicitly. Automatic source detection is
+ * disabled so the build does not depend on the current working directory or
+ * on unrelated files in the repository.
+ */
+@source "../../web/templates/**/*.templ";
+@source "../../web/templates/**/*.go";
+@source "../../internal/**/*.go";
+@source "../../cmd/**/*.go";
+
+@layer components {
+  /*
+   * htmx indicator styles are disabled in the htmx config (see the base
+   * layout) so that the strict CSP does not need to allow injected styles.
+   * Future endpoints can opt in by adding the htmx-indicator class.
+   */
+  .htmx-indicator {
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+
+  .htmx-request .htmx-indicator,
+  .htmx-request.htmx-indicator {
+    opacity: 1;
+  }
+}
