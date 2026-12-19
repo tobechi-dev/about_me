@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/tobechi-dev/about_me.git/internal/htmx"
 	"github.com/tobechi-dev/about_me.git/internal/render"
 	"github.com/tobechi-dev/about_me.git/web"
 )
@@ -54,6 +56,49 @@ func TestHealthEndpoints(t *testing.T) {
 			}
 			if got := body["status"]; got != tt.wantStatus {
 				t.Errorf("status field = %q, want %q", got, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestInternalServerErrorRendersPageAndFragment(t *testing.T) {
+	tests := []struct {
+		name         string
+		htmxRequest  bool
+		wantDoctype  bool
+		wantRetarget string
+	}{
+		{name: "ordinary request", wantDoctype: true},
+		{name: "htmx request", htmxRequest: true, wantRetarget: "#main"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newTestHandlers(t)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest("GET", "/fail", nil)
+			if tt.htmxRequest {
+				req.Header.Set(htmx.RequestHeader, "true")
+				req.Header.Set(htmx.TargetHeader, "main")
+			}
+
+			h.InternalServerError(rec, req)
+
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want 500", rec.Code)
+			}
+			body := rec.Body.String()
+			if got := strings.Contains(body, "<!doctype html>"); got != tt.wantDoctype {
+				t.Errorf("contains doctype = %v, want %v", got, tt.wantDoctype)
+			}
+			if !strings.Contains(body, "Internal server error") {
+				t.Error("body does not contain the error title")
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("Cache-Control = %q, want no-store", got)
+			}
+			if got := rec.Header().Get(htmx.RetargetResponseHeader); got != tt.wantRetarget {
+				t.Errorf("HX-Retarget = %q, want %q", got, tt.wantRetarget)
 			}
 		})
 	}

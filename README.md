@@ -113,7 +113,7 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 | `make vendor-js` | Copy the pinned htmx distribution into `web/static/js` |
 | `make fmt` | Format Go files and `.templ` files |
 | `make vet` | Run `go vet ./...` |
-| `make check` | Generate CSS/Templ, verify `gofmt`, run `go vet`, and run tests |
+| `make check` | Check generated Templ/CSS and vendored htmx freshness without modifying files, verify `gofmt`, run `go vet`, and run tests |
 | `make clean` | Remove `bin/` build outputs |
 
 Every target runs with `sh` and fails on the first command error. `make clean` only removes `bin/`: generated Go and compiled CSS are committed source-of-truth artifacts, so removing them would break a fresh checkout.
@@ -125,7 +125,7 @@ Every target runs with `sh` and fails on the first command error. `make clean` o
 - `web/static/js/htmx.min.js` and its license are committed so the deployed binary has no runtime download or Node dependency.
 - `bin/` and `node_modules/` are ignored.
 
-Regenerate after changing sources with `make generate` and `make css`. In CI, after checking out committed files, run `make generate css && git diff --exit-code` to detect stale generated artifacts.
+Regenerate after changing sources with `make generate` and `make css`. `make check` runs `templ generate -check`, compiles CSS to a temporary file for comparison, and verifies the vendored htmx files against the pinned package. It fails without rewriting tracked files when generated Templ/CSS output or vendored htmx is stale, including when a new `.templ` file has no generated Go file yet.
 
 ## Templ workflow
 
@@ -183,7 +183,7 @@ func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 
 - For a normal request, the renderer wraps `Content` in `layouts.Base(...)` and returns the complete document.
 - For an HTMX request, it writes only `Content` as the fragment. The same Templ component serves both contexts, so markup and business decisions are never duplicated.
-- Responses are rendered into a buffer before headers are written. A template failure returns a clean 500 and is logged instead of emitting a half-written page.
+- Responses are rendered into a buffer before headers are written. A template failure returns a clean, uncacheable 500 and is logged instead of emitting a half-written page; htmx requests keep their retarget/swap error headers on that fallback too.
 
 ### Status codes and error handling
 
@@ -193,7 +193,7 @@ func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 | Validation or form error | `422 Unprocessable Entity` | Error/form fragment for HTMX, complete page otherwise |
 | Not found | `404 Not Found` | Standard error component |
 | Method not allowed | `405 Method Not Allowed` | Standard error component |
-| Unexpected server error | `500 Internal Server Error` | Standard error component; details are logged, not exposed |
+| Unexpected server error | `500 Internal Server Error` | Standard error component (plain-text fallback if rendering itself fails); details are logged, not exposed |
 
 Error responses (status ≥ 400) are sent with `Cache-Control: no-store`. For HTMX error responses, the renderer sets `HX-Reswap: innerHTML` and, when `HX-Target` is a safe element id, `HX-Retarget: #<id>` so the error replaces the content of the element that made the request. Unsafe target ids are ignored.
 
@@ -227,7 +227,7 @@ No interactive portfolio features are implemented in this stage. The conventions
 
 - `htmx.org` is pinned exactly to **2.0.11** in `package.json` (`devDependencies`) and in `package-lock.json`.
 - The browser file is vendored at `web/static/js/htmx.min.js`, with its BSD license at `web/static/js/htmx.LICENSE.txt`.
-- `npm run vendor:htmx` / `make vendor-js` (`scripts/vendor-htmx.mjs`) verifies the installed package version matches the pin, then copies the distribution. The result is committed.
+- `npm run vendor:htmx` / `make vendor-js` (`scripts/vendor-htmx.mjs`) verifies the installed package version matches the pin, then copies the distribution. `node ./scripts/vendor-htmx.mjs --check` compares the vendored files without writing; `make check` runs it so stale `htmx.min.js` or `htmx.LICENSE.txt` fails locally and in CI. The result is committed.
 - The base layout loads `/static/js/htmx.min.js` from the application origin with `defer`. No CDN or external network request is used.
 - `make setup` and `make vendor-js` require `node_modules`; update procedure:
 
@@ -245,9 +245,9 @@ Static files live under `web/static/`. `web/assets.go` embeds the tree with `//g
 
 - `web.Assets.URL("/static/...")` hashes each embedded file at startup (12 hex characters of SHA-256) and returns `/static/...?v=<hash>`. The base layout uses this for CSS and HTMX.
 - `internal/server/static.go` serves `/static/*` from the embedded filesystem:
-  - versioned URLs (`?v=...`) receive `Cache-Control: public, max-age=31536000, immutable`;
-  - unversioned URLs receive `Cache-Control: public, max-age=3600`;
-  - directory listings are disabled (404);
+  - URLs whose `?v=` matches the embedded content hash receive `Cache-Control: public, max-age=31536000, immutable`;
+  - missing or incorrect versions receive `Cache-Control: public, max-age=3600`;
+  - directory requests, including `/static/` and `/static/css`, return `404` without redirects or listings;
   - `http.FileServer` determines MIME types from file extensions;
   - only `GET` and `HEAD` are allowed.
 - Because asset URLs change when file contents change, browsers can cache versioned assets for a year without serving stale CSS or JS after a deploy.
@@ -259,16 +259,16 @@ make build
 PORT=8080 APP_ENV=production ./bin/web
 ```
 
-The process serves plain HTTP. In production, terminate TLS at a reverse proxy in front of it, set `APP_ENV=production` to enable HSTS and JSON logs, and configure proxy timeouts consistently with the server's read/write/idle timeouts. The application logs the direct peer address (`RemoteAddr`) and intentionally does not trust `X-Forwarded-For` without an explicitly configured proxy policy.
+The process serves plain HTTP. In production, terminate TLS at a reverse proxy in front of it, set `APP_ENV=production` to enable HSTS and JSON logs, and configure proxy timeouts consistently with the server's read/write/idle timeouts. The HSTS header is `max-age=31536000; includeSubDomains`, so only enable production mode when this host **and every subdomain** are served over HTTPS; if some subdomains are HTTP-only, adjust the HSTS policy before enabling it. Browsers ignore HSTS on plain-HTTP responses, so TLS must terminate at the proxy. The application logs the direct peer address (`RemoteAddr`) and intentionally does not trust `X-Forwarded-For` without an explicitly configured proxy policy.
 
 ### HTTP server and lifecycle
 
 - Built on `net/http` and Chi. Centralized composition lives in `internal/server`.
-- Middleware order: request ID (Chi generator, echoed as `X-Request-Id`) → structured request logging → panic recovery → security headers.
-- Security headers: strict `Content-Security-Policy` (same-origin scripts/styles/images/connections, no inline or eval), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and `Strict-Transport-Security` only in production.
+- Middleware order: request ID (fresh Chi generator value, ignoring client-supplied `X-Request-Id`, echoed in the response) → structured request logging → panic recovery → security headers. Recovered panics use the standard 500 page renderer.
+- Security headers: strict `Content-Security-Policy` (same-origin scripts/styles/images/connections, no inline or eval), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and in production only `Strict-Transport-Security: max-age=31536000; includeSubDomains` (requires all subdomains to be HTTPS-ready).
 - Timeouts: read header 5s, read 15s, write 30s, idle 60s, max header size 1 MiB, shutdown grace period 10s.
-- Shutdown: `SIGINT`/`SIGTERM` cancel the root context; the server stops accepting connections and gives in-flight requests up to 10s to finish before exiting.
-- Request logs contain request ID, method, path (without query string), status, response bytes, duration, and peer address. 4xx responses log at `warn`, 5xx at `error`.
+- Shutdown: the first `SIGINT`/`SIGTERM` cancels the root context; the server stops accepting connections and gives in-flight requests up to 10s to finish. A second `SIGINT`/`SIGTERM` during that window forces immediate termination.
+- Request logs contain request ID, method, path (without query string), status, response bytes, duration, and peer address. 4xx responses log at `warn`, 5xx at `error`; an aborted request (`http.ErrAbortHandler`) is not reported as 200.
 - `/health` returns `200 {"status":"ok"}`; `/ready` returns `200 {"status":"ready"}`. Both are `Cache-Control: no-store`. There are no databases or external dependencies, so no synthetic readiness checks are performed.
 
 ## Dependency notes
@@ -282,7 +282,7 @@ The process serves plain HTTP. In production, terminate TLS at a reverse proxy i
 ## Verification and testing
 
 ```sh
-make check    # gofmt check, go vet, go test (regenerates Templ/CSS first)
+make check    # stale Templ/CSS/htmx check, gofmt check, go vet, go test (no tracked-file rewrites)
 make test     # go test ./...
 make build    # produces bin/web
 ```
@@ -291,10 +291,10 @@ The Go tests cover:
 
 - configuration defaults, overrides, and invalid values (`internal/config`);
 - HTMX request and history-restore detection (`internal/htmx`);
-- request ID echo, structured logging fields, panic recovery, and security headers (`internal/middleware`);
-- complete-page, fragment, history-restore, error, no-store, and retargeting behavior (`internal/render`);
-- JSON health/readiness responses (`internal/handlers`);
-- route wiring, asset linking, local delivery and caching of CSS/JS, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
+- request ID regeneration, structured logging fields, panic recovery/fallback handling, and security headers (`internal/middleware`);
+- complete-page, fragment, history-restore, error, no-store, retargeting, and render-failure fallback behavior (`internal/render`);
+- JSON health/readiness responses and standard 500 page/fragment rendering (`internal/handlers`);
+- route wiring, exact-version static caching, directory 404s, asset linking, local delivery of CSS/JS, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
 - embedded static files and versioned asset URLs (`web`).
 
 Manual smoke checks:

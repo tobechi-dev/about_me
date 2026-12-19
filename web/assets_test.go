@@ -30,6 +30,14 @@ func TestAssetsURLAddsContentVersion(t *testing.T) {
 		t.Errorf("URL(/static/css/app.css) = %q, want a versioned URL", got)
 	}
 
+	version, ok := assets.Version("css/app.css")
+	if !ok {
+		t.Fatal("Version(css/app.css) is missing")
+	}
+	if got := assets.URL("/static/css/app.css"); got != "/static/css/app.css?v="+version {
+		t.Errorf("URL(/static/css/app.css) = %q, want version %q", got, version)
+	}
+
 	if got, want := assets.URL("/not-static/app.css"), "/not-static/app.css"; got != want {
 		t.Errorf("URL(/not-static/app.css) = %q, want %q", got, want)
 	}

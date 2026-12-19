@@ -125,6 +125,10 @@ func TestHomeReturnsFragmentForHTMX(t *testing.T) {
 
 func TestStaticAssets(t *testing.T) {
 	router := newTestRouter(t, false)
+	assets, err := web.NewAssets()
+	if err != nil {
+		t.Fatalf("web.NewAssets() error = %v", err)
+	}
 
 	tests := []struct {
 		name        string
@@ -145,12 +149,30 @@ func TestStaticAssets(t *testing.T) {
 			wantCache:   "public, max-age=3600",
 		},
 		{
-			name:        "css versioned",
+			name:        "css matching version",
 			method:      "GET",
-			target:      "/static/css/app.css?v=0123456789ab",
+			target:      assets.URL("/static/css/app.css"),
 			wantCode:    http.StatusOK,
 			contentType: "text/css",
 			wantBody:    "tailwindcss",
+			wantCache:   "public, max-age=31536000, immutable",
+		},
+		{
+			name:        "css incorrect version",
+			method:      "GET",
+			target:      "/static/css/app.css?v=000000000000",
+			wantCode:    http.StatusOK,
+			contentType: "text/css",
+			wantBody:    "tailwindcss",
+			wantCache:   "public, max-age=3600",
+		},
+		{
+			name:        "htmx matching version",
+			method:      "GET",
+			target:      assets.URL("/static/js/htmx.min.js"),
+			wantCode:    http.StatusOK,
+			contentType: "javascript",
+			wantBody:    "htmx",
 			wantCache:   "public, max-age=31536000, immutable",
 		},
 		{
@@ -174,6 +196,18 @@ func TestStaticAssets(t *testing.T) {
 			name:     "directory listing disabled",
 			method:   "GET",
 			target:   "/static/",
+			wantCode: http.StatusNotFound,
+		},
+		{
+			name:     "directory path without slash",
+			method:   "GET",
+			target:   "/static/css",
+			wantCode: http.StatusNotFound,
+		},
+		{
+			name:     "directory path with slash",
+			method:   "GET",
+			target:   "/static/css/",
 			wantCode: http.StatusNotFound,
 		},
 		{

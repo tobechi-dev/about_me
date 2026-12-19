@@ -63,6 +63,16 @@ func (r *Renderer) Status(w http.ResponseWriter, req *http.Request, status int, 
 		component = layouts.Base(page.Title, page.Description, page.Content, r.assets.URL)
 	}
 
+	header := w.Header()
+	// The response representation depends on these request headers.
+	header.Set("Vary", htmx.RequestHeader+", "+htmx.HistoryRestoreRequestHeader)
+	if status >= http.StatusBadRequest {
+		header.Set("Cache-Control", "no-store")
+		if fragment {
+			setHTMXErrorHeaders(header, req)
+		}
+	}
+
 	// Render into a buffer first so a template failure can still return a
 	// clean 500 instead of a half-written page.
 	var body bytes.Buffer
@@ -72,25 +82,18 @@ func (r *Renderer) Status(w http.ResponseWriter, req *http.Request, status int, 
 			slog.Int("status", status),
 			slog.Any("error", err),
 		)
+		// The fallback response is still an error: mark it uncacheable and keep
+		// htmx target/swap headers so it follows the normal error contract.
+		header.Set("Cache-Control", "no-store")
+		if fragment {
+			setHTMXErrorHeaders(header, req)
+		}
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 
-	header := w.Header()
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Content-Length", strconv.Itoa(body.Len()))
-	// The response representation depends on these request headers.
-	header.Set("Vary", htmx.RequestHeader+", "+htmx.HistoryRestoreRequestHeader)
-	if status >= http.StatusBadRequest {
-		header.Set("Cache-Control", "no-store")
-	}
-	if fragment && status >= http.StatusBadRequest {
-		if target := safeTargetID(req.Header.Get(htmx.TargetHeader)); target != "" {
-			header.Set(htmx.RetargetResponseHeader, "#"+target)
-		}
-		header.Set(htmx.ReswapResponseHeader, "innerHTML")
-	}
-
 	w.WriteHeader(status)
 	if _, err := w.Write(body.Bytes()); err != nil {
 		r.logger.ErrorContext(req.Context(), "write response",
@@ -100,16 +103,33 @@ func (r *Renderer) Status(w http.ResponseWriter, req *http.Request, status int, 
 	}
 }
 
+// setHTMXErrorHeaders makes htmx replace the target's content with an error
+// fragment and, when HX-Target is a safe element id, retarget it explicitly.
+func setHTMXErrorHeaders(header http.Header, req *http.Request) {
+	if target := safeTargetID(req.Header.Get(htmx.TargetHeader)); target != "" {
+		header.Set(htmx.RetargetResponseHeader, "#"+target)
+	}
+	header.Set(htmx.ReswapResponseHeader, "innerHTML")
+}
+
 // safeTargetID limits the client-supplied target id reflected into the
-// HX-Retarget response header to a conservative identifier character set.
+// HX-Retarget response header to a conservative CSS identifier: an ASCII
+// letter or underscore, followed by ASCII letters, digits, hyphens, or
+// underscores.
 func safeTargetID(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	for _, ch := range raw {
-		switch {
-		case ch >= 'a' && ch <= 'z', ch >= 'A' && ch <= 'Z', ch >= '0' && ch <= '9', ch == '-', ch == '_':
-		default:
+	for i, ch := range raw {
+		letter := ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z'
+		if i == 0 {
+			if !letter && ch != '_' {
+				return ""
+			}
+			continue
+		}
+		digit := ch >= '0' && ch <= '9'
+		if !letter && !digit && ch != '_' && ch != '-' {
 			return ""
 		}
 	}

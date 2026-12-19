@@ -22,7 +22,7 @@ help:
 		'  vendor-js  Copy pinned htmx from node_modules into web/static/js' \
 		'  fmt        Format Go and Templ sources' \
 		'  vet        Run go vet' \
-		'  check      Verify formatting, vet, and tests' \
+		'  check      Verify generated artifacts, formatting, vet, and tests' \
 		'  clean      Remove build outputs (bin/)'
 
 # node_modules is refreshed with npm ci whenever either lockfile changes.
@@ -61,7 +61,21 @@ fmt:
 vet:
 	$(GO) vet ./...
 
-check: generate css
+check: node_modules
+	@set -eu; \
+	if ! $(GO) tool templ generate -check; then \
+		printf 'Generated Templ files are stale; run make generate and commit the result.\n' >&2; \
+		exit 1; \
+	fi
+	@node ./scripts/vendor-htmx.mjs --check
+	@set -eu; \
+	tmp="$$(mktemp -d)"; \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	./node_modules/.bin/tailwindcss -i ./assets/css/app.css -o "$$tmp/app.css" --minify >/dev/null; \
+	if ! cmp -s web/static/css/app.css "$$tmp/app.css"; then \
+		printf 'Compiled CSS is stale; run make css and commit web/static/css/app.css.\n' >&2; \
+		exit 1; \
+	fi
 	@unformatted="$$(gofmt -l cmd internal web)"; \
 	if [ -n "$$unformatted" ]; then \
 		printf 'Unformatted Go files:\n%s\n' "$$unformatted"; \

@@ -139,6 +139,35 @@ func TestUnsafeTargetIsNotReflected(t *testing.T) {
 	}
 }
 
+func TestSafeTargetID(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{name: "simple", raw: "main", want: "main"},
+		{name: "hyphenated", raw: "contact-form", want: "contact-form"},
+		{name: "underscore", raw: "_panel", want: "_panel"},
+		{name: "digits after first character", raw: "panel-2", want: "panel-2"},
+		{name: "numeric", raw: "123", want: ""},
+		{name: "numeric leading", raw: "2main", want: ""},
+		{name: "leading hyphen", raw: "-main", want: ""},
+		{name: "space", raw: "main panel", want: ""},
+		{name: "selector syntax", raw: "main > div", want: ""},
+		{name: "attribute syntax", raw: "main[id", want: ""},
+		{name: "declaration syntax", raw: "main;color:red", want: ""},
+		{name: "empty", raw: "", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := safeTargetID(tt.raw); got != tt.want {
+				t.Errorf("safeTargetID(%q) = %q, want %q", tt.raw, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestErrorForOrdinaryRequestRendersCompletePage(t *testing.T) {
 	r := newTestRenderer(t, io.Discard)
 	rec := httptest.NewRecorder()
@@ -180,7 +209,36 @@ func TestRenderFailureReturns500AndLogs(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "<!doctype html>") {
 		t.Error("render failure response contains a partial document")
 	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	if got := rec.Header().Get("Vary"); got != "HX-Request, HX-History-Restore-Request" {
+		t.Errorf("Vary = %q, want HX-Request, HX-History-Restore-Request", got)
+	}
 	if !strings.Contains(logs.String(), "render response") || !strings.Contains(logs.String(), "template failed") {
 		t.Errorf("logs do not record render failure: %s", logs.String())
+	}
+}
+
+func TestHTMXRenderFailureKeepsErrorContract(t *testing.T) {
+	r := newTestRenderer(t, io.Discard)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/broken", nil)
+	req.Header.Set(htmx.RequestHeader, "true")
+	req.Header.Set(htmx.TargetHeader, "main")
+
+	r.Page(rec, req, Page{Title: "Broken", Content: failingComponent{}})
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	if got := rec.Header().Get(htmx.RetargetResponseHeader); got != "#main" {
+		t.Errorf("HX-Retarget = %q, want #main", got)
+	}
+	if got := rec.Header().Get(htmx.ReswapResponseHeader); got != "innerHTML" {
+		t.Errorf("HX-Reswap = %q, want innerHTML", got)
 	}
 }

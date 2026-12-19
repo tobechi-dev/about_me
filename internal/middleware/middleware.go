@@ -16,15 +16,21 @@ const contentSecurityPolicy = "default-src 'self'; base-uri 'self'; form-action 
 	"frame-ancestors 'none'; img-src 'self' data:; font-src 'self'; style-src 'self'; " +
 	"script-src 'self'; connect-src 'self'; object-src 'none'"
 
-// RequestID assigns a request ID using Chi's generator and echoes it in the
-// X-Request-Id response header so clients can correlate requests with logs.
+// RequestID assigns a fresh request ID using Chi's generator and echoes it in
+// the X-Request-Id response header so clients can correlate requests with
+// logs. Client-supplied request IDs are ignored rather than trusted.
 func RequestID(next http.Handler) http.Handler {
-	return chimw.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	withID := chimw.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if id := chimw.GetReqID(r.Context()); id != "" {
 			w.Header().Set(chimw.RequestIDHeader, id)
 		}
 		next.ServeHTTP(w, r)
 	}))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.Clone(r.Context())
+		r.Header.Del(chimw.RequestIDHeader)
+		withID.ServeHTTP(w, r)
+	})
 }
 
 // SecurityHeaders adds conservative browser security headers to every response.
@@ -53,10 +59,11 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			wrapped := chimw.NewWrapResponseWriter(w, r.ProtoMajor)
+			completed := false
 
 			defer func() {
 				status := wrapped.Status()
-				if status == 0 {
+				if status == 0 && completed {
 					status = http.StatusOK
 				}
 				level := slog.LevelInfo
@@ -79,12 +86,15 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			}()
 
 			next.ServeHTTP(wrapped, r)
+			completed = true
 		})
 	}
 }
 
-// Recoverer converts a panic in a handler into a logged 500 response.
-func Recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
+// Recoverer converts a panic in a handler into a logged 500 response. The
+// supplied error handler writes that response so it can follow the same HTML
+// and htmx conventions as other errors. If it is nil, a plain-text 500 is sent.
+func Recoverer(logger *slog.Logger, handleError http.HandlerFunc) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
@@ -105,6 +115,11 @@ func Recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
 				)
 
 				w.Header().Set("Connection", "close")
+				if handleError != nil {
+					handleError(w, r)
+					return
+				}
+				w.Header().Set("Cache-Control", "no-store")
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			}()
 

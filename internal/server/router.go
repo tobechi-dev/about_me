@@ -18,14 +18,14 @@ func newRouter(cfg config.Config, logger *slog.Logger, h *handlers.Handlers, ass
 
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RequestLogger(logger))
-	r.Use(middleware.Recoverer(logger))
+	r.Use(middleware.Recoverer(logger, h.InternalServerError))
 	r.Use(middleware.SecurityHeaders(cfg.IsProduction()))
 
 	r.Get("/health", h.Health)
 	r.Get("/ready", h.Ready)
 	r.Get("/", h.Home)
 
-	static := http.StripPrefix("/static", newStaticHandler(assets.FS()))
+	static := http.StripPrefix("/static", newStaticHandler(assets))
 	r.Get("/static/*", static.ServeHTTP)
 	r.Head("/static/*", static.ServeHTTP)
 

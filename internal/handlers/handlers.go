@@ -55,6 +55,12 @@ func (h *Handlers) MethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 	h.renderer.Error(w, r, http.StatusMethodNotAllowed, "Method not allowed", "That HTTP method is not supported for this URL.")
 }
 
+// InternalServerError renders the standard 500 page. Panic recovery uses it so
+// unexpected failures follow the same HTML and htmx error conventions.
+func (h *Handlers) InternalServerError(w http.ResponseWriter, r *http.Request) {
+	h.renderer.Error(w, r, http.StatusInternalServerError, "Internal server error", "Something went wrong. Please try again later.")
+}
+
 type statusResponse struct {
 	Status string `json:"status"`
 }

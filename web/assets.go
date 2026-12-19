@@ -60,6 +60,13 @@ func (a *Assets) FS() fs.FS {
 	return a.fsys
 }
 
+// Version returns the content version for a path relative to the static
+// directory, such as "css/app.css".
+func (a *Assets) Version(relativePath string) (string, bool) {
+	version, ok := a.versions[relativePath]
+	return version, ok
+}
+
 // URL returns a versioned URL for an embedded asset. Paths outside /static/ and
 // unknown paths are returned unchanged.
 func (a *Assets) URL(path string) string {
@@ -67,7 +74,7 @@ func (a *Assets) URL(path string) string {
 	if !ok {
 		return path
 	}
-	version, ok := a.versions[relative]
+	version, ok := a.Version(relative)
 	if !ok {
 		return path
 	}
