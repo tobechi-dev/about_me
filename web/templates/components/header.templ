@@ -1,10 +1,48 @@
 package components
 
+// headerNavLinks shares the primary navigation labels and destinations across
+// the desktop links and the mobile disclosure panel.
+templ headerNavLinks(linkClass string) {
+	<li><a href="/#work" class={ linkClass }>Work</a></li>
+	<li><a href="/#approach" class={ linkClass }>Engineering approach</a></li>
+	<li><a href="/#about" class={ linkClass }>About</a></li>
+	<li><a href="/#contact" class={ linkClass }>Contact</a></li>
+}
+
 templ SiteHeader() {
-	<header class="border-b border-border">
-		<div class="container-page flex items-center justify-between gap-6 py-5">
-			<a href="/" class="font-display text-h4 font-medium text-foreground">Engineering Portfolio</a>
-			<span class="technical-label hidden sm:inline">Backend systems</span>
+	<header class="site-header">
+		<div class="border-b border-border">
+			<div class="container-page flex items-center justify-between gap-4 py-4 md:gap-8 md:py-5">
+				<a href="/" class="flex min-h-11 items-center gap-3">
+					<span class="font-display text-h4 font-medium text-foreground">Tobechi</span>
+					<span class="technical-label hidden md:inline">Backend Engineer</span>
+				</a>
+				<nav aria-label="Primary" class="hidden md:block">
+					<ul class="flex items-center gap-x-5">
+						@headerNavLinks("nav-link")
+					</ul>
+				</nav>
+				<button
+					type="button"
+					id="site-menu-toggle"
+					class="nav-toggle md:hidden"
+					aria-expanded="false"
+					aria-controls="site-menu"
+					aria-label="Open menu"
+				>
+					<span class="nav-toggle-icon" aria-hidden="true">
+						<span class="nav-toggle-line"></span>
+						<span class="nav-toggle-line"></span>
+					</span>
+				</button>
+			</div>
+		</div>
+		<div id="site-menu" class="site-nav-panel md:hidden">
+			<nav aria-label="Primary" class="container-page">
+				<ul class="site-nav-list">
+					@headerNavLinks("site-nav-link")
+				</ul>
+			</nav>
 		</div>
 	</header>
 }

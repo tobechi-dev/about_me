@@ -1,8 +1,8 @@
 # Engineering Portfolio
 
-A server-rendered engineering portfolio for a backend engineer. The final site will present independent products, backend projects, open-source work, architecture and data-flow diagrams, engineering decisions, and testing evidence.
+A server-rendered engineering portfolio for a backend engineer. The homepage presents selected independent projects and open-source contributions, an engineering approach, technologies, a short introduction, and contact details. Dedicated case studies, architecture/data-flow diagrams, and deeper project write-ups are future stages.
 
-**Current status: design system (PR2).** The HTTP server, rendering pipeline, static asset management, health endpoints, and build tooling are complete. The visual layer now provides self-hosted typography, semantic colour and spacing tokens, foundational Templ components, and a development-only reference page at `/__design-system`. The homepage remains a deliberate placeholder; portfolio content, project pages, and diagrams are later stages.
+**Current status: portfolio homepage (PR3).** The HTTP server, rendering pipeline, static asset management, health endpoints, and build tooling are complete. The visual layer provides self-hosted typography, semantic colour and spacing tokens, foundational Templ components, and a development-only reference page at `/__design-system`. The homepage now renders the portfolio content; dedicated case studies, diagrams, and later-stage features are not implemented yet.
 
 ## Technology stack
 
@@ -16,7 +16,7 @@ A server-rendered engineering portfolio for a backend engineer. The final site w
 | [Fraunces, Manrope, IBM Plex Mono](https://fontsource.org/) | Fontsource 5.3.2 | Self-hosted WOFF2 fonts (OFL-1.1) |
 | Mermaid | Not yet installed | Planned for architecture and data-flow diagrams |
 
-No frontend framework (React, Vue, Next.js, Alpine.js), database, authentication system, or CDN is used. Tailwind is compiled locally and HTMX is served from the application itself.
+No frontend framework (React, Vue, Next.js, Alpine.js), database, authentication system, or CDN is used. Tailwind is compiled locally, and HTMX plus the small responsive-header script are served from the application itself.
 
 ## Prerequisites
 
@@ -86,11 +86,12 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 │   │   ├── images/.gitkeep         # Future images
 │   │   └── js/
 │   │       ├── htmx.min.js         # Vendored htmx 2.0.11 (generated, committed)
-│   │       └── htmx.LICENSE.txt    # htmx license
+│   │       ├── htmx.LICENSE.txt    # htmx license
+│   │       └── nav.js              # Responsive header menu state (self-hosted)
 │   └── templates/
 │       ├── components/             # Header, footer, and foundational UI components
 │       ├── layouts/                # Document shell (base.templ) and htmx config
-│       └── pages/                  # Home, error, and design system preview
+│       └── pages/                  # Home (home.templ, home_content.go), error, preview
 ├── assets/
 │   └── css/app.css                 # Tailwind source and design tokens (not served directly)
 ├── scripts/
@@ -144,9 +145,49 @@ Regenerate after changing sources with `make generate` and `make css`. `make che
   ```
 
   Commands invoke it with `go tool templ ...`, so the version is reproducible from `go.mod`/`go.sum` and no separate install step is needed.
-- `web/templates/layouts/base.templ` is the single document shell (`Base`). It takes the page title, description, content component, and an `assetURL` function so CSS and HTMX links are versioned consistently. It also preloads the two variable fonts used above the fold.
-- `web/templates/pages/` contains page content components. `web/templates/components/` contains reusable fragments shared by pages; `ui.templ` and `ui.go` hold the foundational design-system components.
+- `web/templates/layouts/base.templ` is the single document shell (`Base`). It takes the page title, description, content component, and an `assetURL` function so CSS, HTMX, and navigation script links are versioned consistently. The title and description feed the document `<title>`, meta description, and matching Open Graph tags. It also preloads the two variable fonts used above the fold.
+- `web/templates/pages/` contains page content components. `web/templates/components/` contains reusable fragments shared by pages; `ui.templ` and `ui.go` hold the foundational design-system components. Homepage project, contribution, principle, and technology data live in `web/templates/pages/home_content.go`; `home.templ` owns their presentation.
 - `make generate` regenerates Go code. Generated files are deterministic; running it twice leaves the working tree unchanged.
+
+## Homepage
+
+`web/templates/pages/home.templ` composes the homepage and `web/templates/pages/home_content.go` holds its list and project content. The page is server-rendered and works without JavaScript. Header navigation and hero calls to action use ordinary HTML anchor links.
+
+### Page structure
+
+| Order | Section | Anchor | Content |
+| --- | --- | --- | --- |
+| 1 | Hero | `#hero-title` | Backend Engineer positioning, supporting copy, and calls to action to `#work` and `#contact` |
+| 2 | Selected work | `#work` | Two independent projects (PaidInk, PlugHub) and two open-source contributions (Yantra, Soter) |
+| 3 | Engineering approach | `#approach` | Five numbered practices on an intentional dark surface, with a note that earlier projects were not all delivered in this sequence |
+| 4 | Technologies | `#technologies` | Languages, backend, data and infrastructure, and engineering practices |
+| 5 | About | `#about` | Short professional introduction |
+| 6 | Contact | `#contact` | Invitation for opportunities, collaboration, and relevant project outreach with the verified GitHub profile link |
+
+The shared header contains the typographic wordmark and primary navigation (`Work`, `Engineering approach`, `About`, `Contact`) using `/#<section>` links so the same links work from future routes. Above the `md` breakpoint (`48rem`), the navigation is an inline horizontal list. Below `md`, the wordmark stays on the left and a 44px disclosure button sits on the right; the same links open in a full-width dropdown panel. Header markup lives in `web/templates/components/header.templ`, and `headerNavLinks` is the single source for the labels and destinations. Header and footer use `container-page`, matching the page's `Container(ContainerWide)` width.
+
+### Responsive header navigation
+
+- The mobile toggle is a native `<button type="button">` with `aria-expanded`, `aria-controls="site-menu"`, and a label that changes between `Open menu` and `Close menu`. Its icon is decorative (`aria-hidden`), and its two lines transform into a close cross while `aria-expanded="true"`.
+- `web/static/js/nav.js` is a small self-hosted script loaded from `<head>` so it can add `has-js` to `<html>` before first paint. It only toggles state, classes, `inert`, and focus; it does not animate or use inline scripts or styles. Without JavaScript, the toggle and script-enhanced panel stay hidden and the stacked mobile links remain visible in normal flow below the header. The desktop inline nav and mobile panel are mutually exclusive at `md` and above.
+- The panel is absolutely positioned below the header so opening and closing never shift page layout. CSS transitions provide a 180–200ms fade and slight downward movement with a staggered link entrance; closing reverses from the current state, so rapid toggle and close/reopen interrupts settle cleanly. Link hover and focus colour/underline transitions are 180ms.
+- Selecting a link closes the panel while the anchor navigation proceeds. Escape closes the panel and returns focus to the toggle; clicking outside closes it without forcing focus; the panel is `inert` while closed. There is no focus trap. Resizing to `md` closes an open panel.
+- `@media (prefers-reduced-motion: reduce)` removes the header transitions, transforms, and stagger delays, leaving instant show/hide and icon state changes.
+
+### Content conventions
+
+- Keep project, contribution, principle, and technology entries in `home_content.go`; keep markup and layout in `home.templ`.
+- Selected work shows at most four projects and always separates independent projects from contributions to existing open-source projects. Do not present a contribution as an independently built product.
+- Describe the problem, the engineering scope, and the exact boundary of involvement. Do not invent metrics, adoption, outcomes, production-readiness, or completed-feature claims. State development status where relevant.
+- Link only to verified project or pull-request destinations. Use ordinary anchors or the shared `Button` component; do not add placeholder `href="#"` links or links to routes that do not exist.
+- Technology groups list only technologies the author has genuinely worked with, grouped by area rather than presented as a logo wall.
+- Metadata stays on the existing `render.Page` / `layouts.Base` seam: set `Title`, `Description`, and `Content` in `internal/handlers/handlers.go`. `Base` emits `<title>`, the meta description, and matching `og:title` and `og:description` tags. Future case studies pass their own title and description through the same API. Do not add a canonical URL or social image until a real domain and asset exist.
+
+### Adding a homepage section
+
+1. Put repeated or list-based copy in `home_content.go` and compose it in `home.templ` inside a `<section id="..." aria-labelledby="...">` using `Container`, `SectionHeading`, and existing primitives and tokens.
+2. If the section belongs in primary navigation, add the matching `/#<id>` link to the header and keep the section ID assertion in `internal/handlers/handlers_test.go` in sync.
+3. Update the table above and the homepage test expectations, then run `make generate`, `make css`, and `make check`.
 
 ## HTMX and rendering conventions
 
@@ -181,8 +222,8 @@ A handler renders a page exactly once:
 ```go
 func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
     h.renderer.Page(w, r, render.Page{
-        Title:       "Engineering Portfolio",
-        Description: "A backend engineering portfolio.",
+        Title:       "Tobechi | Backend Engineer",
+        Description: "Backend engineer building backend systems, APIs, integrations, data workflows, and reusable infrastructure. Selected work, engineering approach, and contact.",
         Content:     pages.HomePage(),
     })
 }
@@ -218,7 +259,7 @@ HTMX is an enhancement, not a requirement:
 - Forms and links must remain usable without JavaScript by submitting to normal routes and following redirects or full-page error responses.
 - Handlers decide outcomes and pass content to the renderer; they must not return `200` for failed validation just to make HTMX swap.
 
-No interactive portfolio features are implemented in this stage. The conventions above are exercised by the placeholder homepage, the error handlers, and the renderer tests.
+The homepage uses ordinary anchor links and makes no HTMX requests; HTMX remains loaded for future enhancements. The conventions above are exercised by full-page and fragment homepage responses, the error handlers, and the renderer tests.
 
 ## Tailwind CSS
 
@@ -229,7 +270,7 @@ No interactive portfolio features are implemented in this stage. The conventions
 - `npm run css` / `make css` compiles; `npm run css:watch` / `make css-watch` watches.
 - The compiled CSS is embedded in the Go binary and served from `/static/css/app.css`; there is no Tailwind CDN.
 - Design tokens are declared in `@theme static`: palette and semantic colours, font families, the responsive type scale, spacing, container widths, radii, and breakpoints. `static` keeps the complete token set in the output even when a token is referenced only from hand-written component CSS or the development preview.
-- `@layer base` sets the document typography, selection colour, visible focus outline, and reduced-motion behaviour. `@layer components` holds the small set of structural classes used by Templ components: containers, section spacing, technical labels, links, buttons, badges, surfaces, the skip link, and the htmx indicator.
+- `@layer base` sets the document typography, selection colour, visible focus outline, and reduced-motion behaviour. `@layer components` holds the small set of structural classes used by Templ components: containers, section spacing, technical labels, links, navigation links, buttons, badges, surfaces, the skip link, and the htmx indicator.
 - Fonts are declared with local `@font-face` rules in the same source. No font file is fetched from Google Fonts or another CDN at runtime.
 
 ## Design system
@@ -339,7 +380,7 @@ The foundational components live in `web/templates/components/ui.templ` with the
 | `Surface` | `Surface(tone)` with children | Default, raised, sunken, or dark; padding is composed by the caller |
 | `MetadataRow` | `MetadataRow(items)` | Semantic `dl` of label/value pairs |
 
-Components use semantic HTML, visible `:focus-visible` outlines, and a minimum 44px target for buttons. Status is communicated by text, with the coloured dot as a redundant decoration. Page templates compose these components; they do not repeat token hex values or rebuild button and badge styling.
+Components use semantic HTML, visible `:focus-visible` outlines, and a minimum 44px target for buttons and navigation links. Status is communicated by text, with the coloured dot as a redundant decoration. The header uses `.nav-link` for the desktop links and `.nav-toggle`, `.site-nav-panel`, `.site-nav-list`, and `.site-nav-link` for the responsive disclosure menu, all defined in `@layer components`. Page templates compose these components; they do not repeat token hex values or rebuild button and badge styling.
 
 ### Token workflow
 
@@ -365,12 +406,13 @@ The preview is not linked from production navigation. It is a development refere
 - Text and interface colours use semantic tokens; body copy is Ink, Muted, or Subtle, never Bronze or Sage.
 - Focus is visible on all interactive elements through a 2px `:focus-visible` outline with offset; dark surfaces remap the focus token to Paper.
 - The document shell includes a keyboard skip link to `main`, and `main` is programmatically focusable.
-- Heading levels are hierarchical: one `h1` per page, `h2` section headings, and `h3`/`h4` subsections.
-- Buttons meet a 44px minimum target. Links inside body copy are exempt as inline text.
-- `prefers-reduced-motion` disables smooth scrolling and collapses transitions.
+- The header uses a labelled `nav` landmark with a list of anchor links, and every navigation target exists on the homepage. The mobile toggle is a native button wired with `aria-expanded` and `aria-controls`; closed menu links are inert, Escape closes the menu and returns focus to the toggle, and no focus trap is imposed.
+- Heading levels are hierarchical: one `h1` for the hero, `h2` for each major section, `h3` for subsections, principles, and technology groups, and `h4` for project names.
+- Buttons and navigation links meet a 44px minimum target. Links inside body copy are exempt as inline text.
+- `prefers-reduced-motion` disables smooth scrolling, header menu transitions/transforms/stagger, and collapses other transitions.
 - Fluid type and gutters avoid fixed-width overflow; the preview exercises stacked and two-column layouts.
 - Status badges pair colour with written labels and a decorative, `aria-hidden` dot.
-- No automated axe scan or real-browser visual check has been run in this environment.
+- No automated axe scan or real-browser visual check has been run in this environment. The responsive header has not been visually inspected at mobile, tablet, and desktop widths, nor have its animations, keyboard flow, and reduced-motion behaviour been exercised in a real browser.
 
 ## HTMX asset management
 
@@ -392,7 +434,7 @@ The preview is not linked from production navigation. It is a development refere
 
 Static files live under `web/static/`. `web/assets.go` embeds the tree with `//go:embed static`; the compiled binary does not depend on the working directory or a separate static file deployment.
 
-- `web.Assets.URL("/static/...")` hashes each embedded file at startup (12 hex characters of SHA-256) and returns `/static/...?v=<hash>`. The base layout uses this for CSS and HTMX.
+- `web.Assets.URL("/static/...")` hashes each embedded file at startup (12 hex characters of SHA-256) and returns `/static/...?v=<hash>`. The base layout uses this for CSS, HTMX, and the navigation script.
 - `internal/server/static.go` serves `/static/*` from the embedded filesystem:
   - URLs whose `?v=` matches the embedded content hash receive `Cache-Control: public, max-age=31536000, immutable`;
   - missing or incorrect versions receive `Cache-Control: public, max-age=3600`;
@@ -444,9 +486,10 @@ The Go tests cover:
 - HTMX request and history-restore detection (`internal/htmx`);
 - request ID regeneration, structured logging fields, panic recovery/fallback handling, and security headers (`internal/middleware`);
 - complete-page, fragment, history-restore, error, no-store, retargeting, and render-failure fallback behavior (`internal/render`);
+- homepage content, heading count, matching title/description/Open Graph metadata, navigation anchors, responsive header markup and ARIA wiring, and verified external destinations (`internal/handlers`);
 - JSON health/readiness responses, standard 500 page/fragment rendering, and the design system preview response (`internal/handlers`);
-- route wiring, development-only design system routing with a production 404, exact-version static caching, font MIME delivery, directory 404s, asset linking, local delivery of CSS/JS/fonts, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
-- embedded static files including font subsets and licences, and versioned asset URLs (`web`).
+- route wiring, development-only design system routing with a production 404, exact-version static caching, font MIME delivery, directory 404s, asset linking, local delivery of CSS/JS/fonts including the navigation script, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
+- embedded static files including font subsets, licences, and the navigation script, versioned asset URLs, and compiled CSS navigation/reduced-motion states (`web`).
 
 Manual smoke checks:
 
@@ -458,6 +501,7 @@ curl -i -H 'HX-Request: true' http://localhost:8080/
 curl -i http://localhost:8080/__design-system
 curl -i http://localhost:8080/static/css/app.css
 curl -i http://localhost:8080/static/js/htmx.min.js
+curl -i http://localhost:8080/static/js/nav.js
 curl -i http://localhost:8080/static/fonts/fraunces-latin-wght-normal.woff2
 curl -i http://localhost:8080/does-not-exist
 ```
@@ -473,12 +517,13 @@ Send `SIGTERM` to a running binary to confirm it logs shutdown and exits with st
 
 ## Known limitations and next stages
 
-- The homepage is still placeholder content. Portfolio content, project listing/case studies, filtering, diagrams (Mermaid), architecture notes, About, contact, and SEO remain later stages.
-- No browser/end-to-end test suite yet; verification uses Go HTTP tests plus manual `curl` and signal checks. The design has not been inspected in a real browser or with an automated accessibility scanner in this environment.
+- The homepage links to project sites and pull-request pages; dedicated case studies, architecture/data-flow diagrams, project filtering, a blog, and a contact form are not implemented yet.
+- External destinations are maintained manually in `home_content.go`; there is no automated link checker. Recheck them when editing project entries.
+- No browser/end-to-end test suite yet; verification uses Go HTTP tests plus manual `curl`, a Node state simulation of `nav.js`, and signal checks. The responsive header has not been inspected in a real browser at narrow mobile, tablet, and desktop widths, and its open/close transitions, breakpoint switch, keyboard operation, and `prefers-reduced-motion` rendering still need manual browser confirmation.
 - Fonts are Latin subsets only. Fraunces is vendored as the weight-axis variable file, so italic and optical-size-axis variants are not available; add and document them if a future page needs those styles.
 - The design system is light-first and does not provide user theme switching. Dark surfaces are intentional sections within a light page.
 - Font requests use stable filenames with a one-hour cache; CSS and JS use content-versioned URLs. Revisit font URL versioning if long-lived font caching becomes important.
 - The dev workflow has no integrated file watcher; use `make css-watch` and `go tool templ generate --watch` alongside `make dev`.
 - `allowEval: false` intentionally rules out eval-dependent HTMX features; revisit CSP and htmx config together if one is needed later.
 - TLS termination, proxy header trust, and any CDN/caching policy belong to deployment infrastructure and are not implemented in the process.
-- A favicon and production social metadata are not yet included.
+- A favicon, canonical URL, and social share image are not included; Open Graph title and description metadata are.

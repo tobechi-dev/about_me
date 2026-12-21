@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -58,6 +59,121 @@ func TestHealthEndpoints(t *testing.T) {
 				t.Errorf("status field = %q, want %q", got, tt.wantStatus)
 			}
 		})
+	}
+}
+
+func TestHomeRendersPortfolioContent(t *testing.T) {
+	h := newTestHandlers(t)
+	rec := httptest.NewRecorder()
+	h.Home(rec, httptest.NewRequest("GET", "/", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+
+	body := rec.Body.String()
+	const (
+		wantTitle       = "Tobechi | Backend Engineer"
+		wantDescription = "Backend engineer building backend systems, APIs, integrations, data workflows, and reusable infrastructure. Selected work, engineering approach, and contact."
+	)
+	for _, want := range []string{
+		`<html lang="en">`,
+		"<title>" + wantTitle + "</title>",
+		`property="og:title"`,
+		`property="og:description"`,
+		"Backend Engineer building systems that solve real problems.",
+		"Independent projects",
+		"Open-source contributions",
+		"Engineering approach",
+		"Technologies",
+		"Practical backend engineering",
+		"Let's talk about backend systems.",
+		"PaidInk",
+		"PlugHub",
+		"Yantra",
+		"Soter",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("homepage does not contain %q", want)
+		}
+	}
+
+	// The document title, meta description, and Open Graph values must agree.
+	if got := strings.Count(body, wantTitle); got != 2 {
+		t.Errorf("title appears %d times, want 2 (title and og:title)", got)
+	}
+	if got := strings.Count(body, wantDescription); got != 2 {
+		t.Errorf("description appears %d times, want 2 (description and og:description)", got)
+	}
+	if got := strings.Count(body, "<h1"); got != 1 {
+		t.Errorf("homepage has %d h1 elements, want 1", got)
+	}
+
+	for _, id := range []string{"work", "approach", "about", "contact"} {
+		if !strings.Contains(body, `href="/#`+id+`"`) {
+			t.Errorf("navigation is missing a link to #%s", id)
+		}
+		if !strings.Contains(body, `id="`+id+`"`) {
+			t.Errorf("homepage is missing the #%s section", id)
+		}
+	}
+	if strings.Contains(body, `href="#"`) {
+		t.Error("homepage contains a placeholder href=\"#\" link")
+	}
+
+	// External links must be limited to verified project and profile
+	// destinations. Internal links are checked through the section ids above.
+	allowedExternal := map[string]bool{
+		"https://paidink.app":                              true,
+		"https://plughub.devs.li/":                         true,
+		"https://github.com/akyourowngames/Yantra/pull/39": true,
+		"https://github.com/akyourowngames/Yantra/pull/31": true,
+		"https://github.com/Pulsefy/Soter/pull/507":        true,
+		"https://github.com/tobechi-dev":                   true,
+	}
+	seenExternal := map[string]bool{}
+	linkPattern := regexp.MustCompile(`href="(https?://[^"]+)"`)
+	for _, match := range linkPattern.FindAllStringSubmatch(body, -1) {
+		href := match[1]
+		if !allowedExternal[href] {
+			t.Errorf("homepage contains unverified external link %q", href)
+		}
+		seenExternal[href] = true
+	}
+	for href := range allowedExternal {
+		if !seenExternal[href] {
+			t.Errorf("homepage is missing external link %q", href)
+		}
+	}
+}
+
+func TestHomeRendersResponsiveNavigation(t *testing.T) {
+	h := newTestHandlers(t)
+	rec := httptest.NewRecorder()
+	h.Home(rec, httptest.NewRequest("GET", "/", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+
+	for _, want := range []string{
+		`<header class="site-header">`,
+		`<nav aria-label="Primary" class="hidden md:block">`,
+		`<ul class="flex items-center gap-x-5">`,
+		`<button type="button" id="site-menu-toggle" class="nav-toggle md:hidden" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">`,
+		`<div id="site-menu" class="site-nav-panel md:hidden">`,
+		`<ul class="site-nav-list">`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("homepage navigation does not contain %q", want)
+		}
+	}
+
+	for _, class := range []string{"nav-link", "site-nav-link"} {
+		if got := strings.Count(body, `class="`+class+`"`); got != 4 {
+			t.Errorf("homepage has %d %q links, want 4", got, class)
+		}
 	}
 }
 

@@ -23,12 +23,12 @@ func New(logger *slog.Logger, renderer *render.Renderer) *Handlers {
 	return &Handlers{logger: logger, renderer: renderer}
 }
 
-// Home renders the placeholder homepage as a complete page or, for htmx
+// Home renders the portfolio homepage as a complete page or, for htmx
 // requests, as a content fragment.
 func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 	h.renderer.Page(w, r, render.Page{
-		Title:       "Engineering Portfolio",
-		Description: "A backend engineering portfolio. The design system foundation is in place; portfolio content will be added in later stages.",
+		Title:       "Tobechi | Backend Engineer",
+		Description: "Backend engineer building backend systems, APIs, integrations, data workflows, and reusable infrastructure. Selected work, engineering approach, and contact.",
 		Content:     pages.HomePage(),
 	})
 }

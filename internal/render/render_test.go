@@ -74,7 +74,7 @@ func TestPageRendersFragmentForHTMX(t *testing.T) {
 	if strings.Contains(body, "<!doctype html>") || strings.Contains(body, "<html") {
 		t.Errorf("fragment contains document markup: %q", body)
 	}
-	if !strings.Contains(body, "Backend engineering portfolio") {
+	if !strings.Contains(body, "Backend Engineer building systems that solve real problems.") {
 		t.Error("fragment does not contain page content")
 	}
 }

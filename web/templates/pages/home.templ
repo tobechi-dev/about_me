@@ -2,30 +2,188 @@ package pages
 
 import "github.com/tobechi-dev/about_me.git/web/templates/components"
 
-// HomePage is deliberately minimal. The portfolio's visual design and content
-// are separate implementation stages.
+// HomePage renders the portfolio homepage. Content data lives in
+// home_content.go so project entries and status can be maintained separately
+// from the page composition.
 templ HomePage() {
-	<section class="section-space">
-		@components.Container(components.ContainerWide) {
-			<div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end">
-				<div class="flex flex-col gap-6">
-					<span class="technical-label">Foundation / Design system</span>
-					<h1 class="text-display font-display text-balance">Backend engineering portfolio</h1>
-					<p class="max-w-reading text-body-lg text-muted">
-						The design system foundation is in place. Project case studies, architecture notes, and engineering evidence will be added in later stages.
-					</p>
-					<p class="max-w-reading text-body-sm text-subtle">
-						Server-rendered with Go and Templ. HTMX and compiled Tailwind CSS are served locally.
-					</p>
+	<div>
+		<section aria-labelledby="hero-title" class="section-space border-b border-border">
+			@components.Container(components.ContainerWide) {
+				<div class="flex flex-col gap-12">
+					<h1 id="hero-title" class="max-w-[14ch] font-display text-display text-balance">
+						Backend Engineer building systems that solve real problems.
+					</h1>
+					<div class="grid gap-8 border-t border-border pt-8 lg:grid-cols-12 lg:gap-8">
+						<div class="flex flex-col gap-5 lg:col-span-7">
+							<p class="max-w-reading text-body-lg text-foreground">
+								I build backend applications, APIs, and integrations, with attention to how data is modelled, how work moves asynchronously, and how a system behaves when parts of it fail.
+							</p>
+							<p class="max-w-reading text-body text-muted">
+								My work spans data workflows, background processing, and system architecture, with decisions grounded in constraints and trade-offs rather than a preferred stack.
+							</p>
+						</div>
+						<div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:col-span-5 lg:justify-end">
+							@components.Button(components.ButtonProps{Label: "Explore selected work", Href: "#work", Variant: components.ButtonPrimary})
+							@components.Button(components.ButtonProps{Label: "Get in touch", Href: "#contact", Variant: components.ButtonSecondary})
+						</div>
+					</div>
 				</div>
-				<div class="border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-					@components.MetadataRow([]components.MetadataItem{
-						{Label: "Stack", Value: "Go / Templ / HTMX"},
-						{Label: "Styling", Value: "Tailwind CSS v4"},
-						{Label: "Assets", Value: "Self-hosted"},
+			}
+		</section>
+		<section id="work" aria-labelledby="work-title" class="section-space border-b border-border">
+			@components.Container(components.ContainerWide) {
+				<div class="flex flex-col gap-14">
+					@components.SectionHeading(components.SectionHeadingProps{
+						Label:       "01 / Work",
+						Title:       "Selected work",
+						Description: "Independent products and open-source contributions. Each entry focuses on the problem, the engineering scope, and the boundary of my involvement.",
+						ID:          "work-title",
 					})
+					<div class="flex flex-col gap-14">
+						<div class="flex flex-col gap-8">
+							<div class="flex flex-col gap-2">
+								<h3 class="font-display text-h3">Independent projects</h3>
+								<p class="max-w-reading text-body-sm text-muted">
+									Products and infrastructure I build and own independently. Status reflects where each project stands today.
+								</p>
+							</div>
+							<div class="flex flex-col gap-12">
+								for _, project := range independentProjects() {
+									<article aria-labelledby={ project.ID } class="grid gap-6 border-t border-border pt-7 lg:grid-cols-12 lg:gap-8">
+										<div class="flex flex-col gap-3 lg:col-span-4">
+											<p class="technical-label">{ project.Meta }</p>
+											<h4 id={ project.ID } class="font-display text-h3 text-balance">{ project.Name }</h4>
+											<div class="pt-2">
+												@components.Button(components.ButtonProps{Label: project.LinkLabel, Href: project.Href, Variant: components.ButtonSecondary})
+											</div>
+										</div>
+										<div class="flex flex-col gap-4 lg:col-span-7 lg:col-start-6">
+											<p class="max-w-reading text-body-lg text-foreground">{ project.Summary }</p>
+											<p class="max-w-reading text-body text-muted">{ project.Detail }</p>
+										</div>
+									</article>
+								}
+							</div>
+						</div>
+						<div class="flex flex-col gap-8">
+							<div class="flex flex-col gap-2">
+								<h3 class="font-display text-h3">Open-source contributions</h3>
+								<p class="max-w-reading text-body-sm text-muted">
+									Focused changes I contributed to existing projects, with the scope of my involvement stated for each.
+								</p>
+							</div>
+							<div class="grid gap-10 md:grid-cols-2">
+								for _, contribution := range openSourceContributions() {
+									<article aria-labelledby={ contribution.ID } class="flex flex-col gap-4 border-t border-border pt-6">
+										<div class="flex flex-col gap-2">
+											<p class="technical-label">{ contribution.Meta }</p>
+											<h4 id={ contribution.ID } class="font-display text-h3">{ contribution.Name }</h4>
+										</div>
+										<p class="max-w-reading text-body-lg text-foreground">{ contribution.Summary }</p>
+										<p class="max-w-reading text-body-sm text-muted">{ contribution.Detail }</p>
+										<div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-body-sm">
+											<span class="text-muted">{ contribution.LinkIntro }</span>
+											for _, link := range contribution.Links {
+												<a href={ link.Href } class="link">
+													{ link.Label }
+													<span class="sr-only">{ " for " + contribution.Name }</span>
+												</a>
+											}
+										</div>
+									</article>
+								}
+							</div>
+						</div>
+					</div>
 				</div>
-			</div>
-		}
-	</section>
+			}
+		</section>
+		<section id="approach" aria-labelledby="approach-title" class="surface-dark section-space">
+			@components.Container(components.ContainerWide) {
+				<div class="grid gap-10 lg:grid-cols-12 lg:gap-8">
+					<div class="flex flex-col gap-8 lg:col-span-4">
+						@components.SectionHeading(components.SectionHeadingProps{
+							Label:       "02 / Approach",
+							Title:       "Engineering approach",
+							Description: "Backend work is more than choosing a framework. The constraints, data flow, and failure paths decide whether an implementation will hold.",
+							ID:          "approach-title",
+						})
+						<p class="max-w-reading border-t border-border pt-5 text-body-sm text-muted">
+							These principles guide my current work. Earlier projects were not all documented or delivered in this exact sequence.
+						</p>
+					</div>
+					<ol class="grid gap-x-8 sm:grid-cols-2 lg:col-span-8">
+						for _, principle := range engineeringPrinciples() {
+							<li class="flex flex-col gap-3 border-t border-border py-5">
+								<span class="technical-label">{ principle.Number }</span>
+								<h3 class="font-display text-h4 text-foreground">{ principle.Title }</h3>
+								<p class="max-w-reading text-body-sm text-muted">{ principle.Description }</p>
+							</li>
+						}
+					</ol>
+				</div>
+			}
+		</section>
+		<section id="technologies" aria-labelledby="technologies-title" class="section-space border-b border-border">
+			@components.Container(components.ContainerWide) {
+				<div class="flex flex-col gap-12">
+					@components.SectionHeading(components.SectionHeadingProps{
+						Label:       "03 / Technologies",
+						Title:       "Technologies",
+						Description: "Tools and practices I use in backend work, grouped by area.",
+						ID:          "technologies-title",
+					})
+					<div class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+						for _, group := range technologyGroups() {
+							<div class="flex flex-col gap-4">
+								<h3 class="technical-label">{ group.Name }</h3>
+								<ul class="flex flex-col divide-y divide-border border-y border-border">
+									for _, item := range group.Items {
+										<li class="py-2.5 text-body text-foreground">{ item }</li>
+									}
+								</ul>
+							</div>
+						}
+					</div>
+				</div>
+			}
+		</section>
+		<section id="about" aria-labelledby="about-title" class="section-space border-b border-border">
+			@components.Container(components.ContainerWide) {
+				<div class="grid gap-8 lg:grid-cols-12 lg:gap-8">
+					<div class="lg:col-span-4">
+						@components.SectionHeading(components.SectionHeadingProps{
+							Label: "04 / About",
+							Title: "Practical backend engineering",
+							ID:    "about-title",
+						})
+					</div>
+					<div class="flex max-w-reading flex-col gap-5 lg:col-span-7 lg:col-start-6">
+						<p class="text-body-lg text-foreground">
+							Backend engineering is where I do my most useful work: shaping application architecture, modelling data, connecting services through APIs, and keeping processes moving after a request ends.
+						</p>
+						<p class="text-body text-muted">
+							I build practical software, take time to understand how a system fits together, and keep learning through the projects I work on and the code I read. I aim for maintainable systems with clear boundaries, predictable behaviour, and decisions that can be explained.
+						</p>
+					</div>
+				</div>
+			}
+		</section>
+		<section id="contact" aria-labelledby="contact-title" class="section-space">
+			@components.Container(components.ContainerWide) {
+				<div class="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-8">
+					<div class="flex flex-col gap-5 lg:col-span-8">
+						<span class="technical-label">05 / Contact</span>
+						<h2 id="contact-title" class="max-w-[18ch] font-display text-display text-balance">Let's talk about backend systems.</h2>
+						<p class="max-w-reading text-body-lg text-muted">
+							I am open to discussions about backend engineering opportunities, collaboration on developer infrastructure, and relevant product or open-source work. You can reach me on GitHub.
+						</p>
+					</div>
+					<div class="lg:col-span-4 lg:flex lg:justify-end">
+						@components.Button(components.ButtonProps{Label: "Visit GitHub profile", Href: "https://github.com/tobechi-dev", Variant: components.ButtonPrimary})
+					</div>
+				</div>
+			}
+		</section>
+	</div>
 }

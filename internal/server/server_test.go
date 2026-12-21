@@ -78,7 +78,7 @@ func TestHomeRendersCompletePageAndVersionedAssets(t *testing.T) {
 
 	for _, want := range []string{
 		"<!doctype html>",
-		"<title>Engineering Portfolio</title>",
+		"<title>Tobechi | Backend Engineer</title>",
 		`<main id="main" tabindex="-1">`,
 		`name="htmx-config"`,
 		`responseHandling`,
@@ -95,6 +95,10 @@ func TestHomeRendersCompletePageAndVersionedAssets(t *testing.T) {
 	htmxPattern := regexp.MustCompile(`src="/static/js/htmx\.min\.js\?v=[0-9a-f]{12}"`)
 	if !htmxPattern.MatchString(body) {
 		t.Error("homepage does not load a versioned local htmx asset")
+	}
+	navPattern := regexp.MustCompile(`src="/static/js/nav\.js\?v=[0-9a-f]{12}"`)
+	if !navPattern.MatchString(body) {
+		t.Error("homepage does not load a versioned local navigation script")
 	}
 	if strings.Contains(body, "unpkg.com") || strings.Contains(body, "cdn.") {
 		t.Error("homepage references an external CDN")
@@ -118,7 +122,7 @@ func TestHomeReturnsFragmentForHTMX(t *testing.T) {
 	if strings.Contains(body, "<!doctype html>") || strings.Contains(body, "<html") {
 		t.Error("htmx response contains document markup, want fragment")
 	}
-	if !strings.Contains(body, "Backend engineering portfolio") {
+	if !strings.Contains(body, "Selected work") {
 		t.Error("htmx fragment does not contain page content")
 	}
 }
@@ -235,6 +239,24 @@ func TestStaticAssets(t *testing.T) {
 			wantCode:    http.StatusOK,
 			contentType: "javascript",
 			wantBody:    "htmx",
+			wantCache:   "public, max-age=3600",
+		},
+		{
+			name:        "nav script matching version",
+			method:      "GET",
+			target:      assets.URL("/static/js/nav.js"),
+			wantCode:    http.StatusOK,
+			contentType: "javascript",
+			wantBody:    "site-menu-toggle",
+			wantCache:   "public, max-age=31536000, immutable",
+		},
+		{
+			name:        "nav script unversioned",
+			method:      "GET",
+			target:      "/static/js/nav.js",
+			wantCode:    http.StatusOK,
+			contentType: "javascript",
+			wantBody:    "site-menu-toggle",
 			wantCache:   "public, max-age=3600",
 		},
 		{

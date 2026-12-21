@@ -338,6 +338,200 @@
     outline-offset: 4px;
   }
 
+  .nav-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    color: var(--color-muted);
+    font-size: var(--text-body-sm);
+    font-weight: 500;
+    text-decoration-line: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    white-space: nowrap;
+    transition: color 180ms ease, text-decoration-color 180ms ease;
+  }
+
+  @media (hover: hover) {
+    .nav-link:hover {
+      color: var(--color-foreground);
+      text-decoration-color: var(--color-accent);
+    }
+  }
+
+  /* Responsive header navigation */
+  .site-header {
+    position: relative;
+    z-index: var(--z-header);
+  }
+
+  .site-nav-panel {
+    border-bottom: var(--border-hairline) solid var(--color-border);
+    background-color: var(--color-background);
+  }
+
+  .site-nav-list {
+    padding-block: 0.25rem;
+  }
+
+  .site-nav-list li + li {
+    border-top: var(--border-hairline) solid var(--color-border);
+  }
+
+  .site-nav-link {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    width: 100%;
+    color: var(--color-muted);
+    font-size: var(--text-body-sm);
+    font-weight: 500;
+    line-height: 1.5;
+    text-decoration-line: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    white-space: nowrap;
+    transition: color 180ms ease, text-decoration-color 180ms ease, opacity 180ms ease, transform 180ms ease;
+  }
+
+  @media (hover: hover) {
+    .site-nav-link:hover {
+      color: var(--color-foreground);
+      text-decoration-color: var(--color-accent);
+    }
+  }
+
+  .nav-link:focus-visible,
+  .site-nav-link:focus-visible {
+    color: var(--color-foreground);
+    text-decoration-color: var(--color-accent);
+  }
+
+  .nav-toggle {
+    display: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: var(--border-hairline) solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background-color: transparent;
+    color: var(--color-foreground);
+    cursor: pointer;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  }
+
+  .has-js .nav-toggle {
+    display: inline-flex;
+  }
+
+  @media (hover: hover) {
+    .nav-toggle:hover {
+      border-color: var(--color-border-strong);
+      background-color: var(--color-surface);
+    }
+  }
+
+  .nav-toggle-icon {
+    position: relative;
+    display: block;
+    width: 1.125rem;
+    height: 0.75rem;
+  }
+
+  .nav-toggle-line {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 0.125rem;
+    background-color: currentColor;
+    transition: transform 180ms ease;
+  }
+
+  .nav-toggle-line:first-child {
+    top: 0;
+  }
+
+  .nav-toggle-line:last-child {
+    bottom: 0;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle-line:first-child {
+    transform: translateY(0.3125rem) rotate(45deg);
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle-line:last-child {
+    transform: translateY(-0.3125rem) rotate(-45deg);
+  }
+
+  .has-js .site-nav-panel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-0.5rem);
+    pointer-events: none;
+    transition: opacity 200ms ease, transform 200ms ease, visibility 0s linear 200ms;
+  }
+
+  .has-js .site-nav-panel.is-open {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+    transition: opacity 200ms ease, transform 200ms ease, visibility 0s;
+  }
+
+  .has-js .site-nav-link {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+    transition: color 180ms ease, text-decoration-color 180ms ease, opacity 180ms ease, transform 180ms ease;
+  }
+
+  .has-js .site-nav-panel.is-open .site-nav-link {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .has-js .site-nav-panel.is-open .site-nav-list li:nth-child(2) .site-nav-link {
+    transition-delay: 0ms, 0ms, 20ms, 20ms;
+  }
+
+  .has-js .site-nav-panel.is-open .site-nav-list li:nth-child(3) .site-nav-link {
+    transition-delay: 0ms, 0ms, 40ms, 40ms;
+  }
+
+  .has-js .site-nav-panel.is-open .site-nav-list li:nth-child(4) .site-nav-link {
+    transition-delay: 0ms, 0ms, 60ms, 60ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-link,
+    .nav-toggle,
+    .nav-toggle-line,
+    .site-nav-panel,
+    .site-nav-link {
+      transition: none !important;
+    }
+
+    .has-js .site-nav-panel,
+    .has-js .site-nav-panel.is-open,
+    .has-js .site-nav-link,
+    .has-js .site-nav-panel.is-open .site-nav-link {
+      transform: none;
+    }
+
+    .has-js .site-nav-link,
+    .has-js .site-nav-panel.is-open .site-nav-link {
+      opacity: 1;
+    }
+  }
+
   /* Buttons */
   .btn {
     display: inline-flex;
