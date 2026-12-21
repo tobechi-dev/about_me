@@ -26,7 +26,7 @@ func SiteFooter() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<footer class=\"border-t border-slate-200\"><div class=\"mx-auto max-w-5xl px-6 py-6 text-sm text-slate-500\"><p>Built with Go, Templ, HTMX, and Tailwind CSS.</p></div></footer>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<footer class=\"border-t border-border\"><div class=\"container-page flex flex-col gap-3 py-8 sm:flex-row sm:items-center sm:justify-between\"><p class=\"text-caption text-muted\">Built with Go, Templ, HTMX, and Tailwind CSS.</p><span class=\"technical-label\">Self-hosted assets / No CDN</span></div></footer>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

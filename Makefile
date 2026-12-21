@@ -6,20 +6,21 @@ NPM ?= npm
 BIN_DIR := bin
 BINARY := $(BIN_DIR)/web
 
-.PHONY: help setup dev build test generate css css-watch vendor-js fmt vet check clean
+.PHONY: help setup dev build test generate css css-watch vendor-fonts vendor-js fmt vet check clean
 
 help:
 	@printf '%s\n' \
 		'Usage: make <target>' \
 		'' \
-		'  setup      Install Node dependencies, generate Templ, compile CSS, vendor htmx' \
+		'  setup      Install Node dependencies, generate Templ, compile CSS, vendor fonts and htmx' \
 		'  dev        Generate Templ, compile CSS, and run the app (go run ./cmd/web)' \
 		'  build      Generate assets and build the self-contained binary at bin/web' \
 		'  test       Generate assets and run all Go tests' \
 		'  generate   Regenerate *_templ.go from *.templ' \
 		'  css        Compile and minify assets/css/app.css into web/static/css/app.css' \
 		'  css-watch  Recompile CSS on template changes (development)' \
-		'  vendor-js  Copy pinned htmx from node_modules into web/static/js' \
+		'  vendor-fonts  Copy pinned font subsets and licences into web/static/fonts' \
+		'  vendor-js     Copy pinned htmx from node_modules into web/static/js' \
 		'  fmt        Format Go and Templ sources' \
 		'  vet        Run go vet' \
 		'  check      Verify generated artifacts, formatting, vet, and tests' \
@@ -30,7 +31,7 @@ node_modules: package.json package-lock.json
 	$(NPM) ci --no-audit --no-fund
 	@touch node_modules
 
-setup: node_modules generate css vendor-js
+setup: node_modules generate css vendor-fonts vendor-js
 
 dev: generate css
 	$(GO) run ./cmd/web
@@ -51,6 +52,9 @@ css: node_modules
 css-watch: node_modules
 	$(NPM) run css:watch
 
+vendor-fonts: node_modules
+	$(NPM) run vendor:fonts
+
 vendor-js: node_modules
 	$(NPM) run vendor:htmx
 
@@ -67,6 +71,7 @@ check: node_modules
 		printf 'Generated Templ files are stale; run make generate and commit the result.\n' >&2; \
 		exit 1; \
 	fi
+	@node ./scripts/vendor-fonts.mjs --check
 	@node ./scripts/vendor-htmx.mjs --check
 	@set -eu; \
 	tmp="$$(mktemp -d)"; \

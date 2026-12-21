@@ -12,7 +12,17 @@ func TestNewAssetsIndexesEmbeddedFiles(t *testing.T) {
 		t.Fatalf("NewAssets() error = %v", err)
 	}
 
-	for _, path := range []string{"css/app.css", "js/htmx.min.js"} {
+	for _, path := range []string{
+		"css/app.css",
+		"js/htmx.min.js",
+		"fonts/fraunces-latin-wght-normal.woff2",
+		"fonts/manrope-latin-wght-normal.woff2",
+		"fonts/ibm-plex-mono-latin-400-normal.woff2",
+		"fonts/ibm-plex-mono-latin-500-normal.woff2",
+		"fonts/fraunces.LICENSE.txt",
+		"fonts/manrope.LICENSE.txt",
+		"fonts/ibm-plex-mono.LICENSE.txt",
+	} {
 		if _, err := fs.Stat(assets.FS(), path); err != nil {
 			t.Errorf("embedded asset %q: %v", path, err)
 		}

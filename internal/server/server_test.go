@@ -79,7 +79,7 @@ func TestHomeRendersCompletePageAndVersionedAssets(t *testing.T) {
 	for _, want := range []string{
 		"<!doctype html>",
 		"<title>Engineering Portfolio</title>",
-		`<main id="main">`,
+		`<main id="main" tabindex="-1">`,
 		`name="htmx-config"`,
 		`responseHandling`,
 	} {
@@ -120,6 +120,43 @@ func TestHomeReturnsFragmentForHTMX(t *testing.T) {
 	}
 	if !strings.Contains(body, "Backend engineering portfolio") {
 		t.Error("htmx fragment does not contain page content")
+	}
+}
+
+func TestDesignSystemPreviewOnlyInDevelopment(t *testing.T) {
+	devRouter := newTestRouter(t, false)
+	devRec := httptest.NewRecorder()
+	devRouter.ServeHTTP(devRec, httptest.NewRequest("GET", "/__design-system", nil))
+
+	if devRec.Code != http.StatusOK {
+		t.Fatalf("development status = %d, want 200", devRec.Code)
+	}
+	devBody := devRec.Body.String()
+	for _, want := range []string{"<!doctype html>", "<title>Design System</title>", "Design system", "Typography", "Colour", "Components"} {
+		if !strings.Contains(devBody, want) {
+			t.Errorf("development preview does not contain %q", want)
+		}
+	}
+	if got := devRec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("development preview Cache-Control = %q, want no-store", got)
+	}
+
+	prodRouter := newTestRouter(t, true)
+	prodRec := httptest.NewRecorder()
+	prodRouter.ServeHTTP(prodRec, httptest.NewRequest("GET", "/__design-system", nil))
+
+	if prodRec.Code != http.StatusNotFound {
+		t.Fatalf("production status = %d, want 404", prodRec.Code)
+	}
+	prodBody := prodRec.Body.String()
+	if !strings.Contains(prodBody, "<!doctype html>") || !strings.Contains(prodBody, "Page not found") {
+		t.Errorf("production response is not the standard 404 page: %q", prodBody)
+	}
+	if strings.Contains(prodBody, "Development preview / Internal") {
+		t.Error("production response exposed the design system preview")
+	}
+	if got := prodRec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("production 404 Cache-Control = %q, want no-store", got)
 	}
 }
 
@@ -165,6 +202,22 @@ func TestStaticAssets(t *testing.T) {
 			contentType: "text/css",
 			wantBody:    "tailwindcss",
 			wantCache:   "public, max-age=3600",
+		},
+		{
+			name:        "font unversioned",
+			method:      "GET",
+			target:      "/static/fonts/fraunces-latin-wght-normal.woff2",
+			wantCode:    http.StatusOK,
+			contentType: "font/woff2",
+			wantCache:   "public, max-age=3600",
+		},
+		{
+			name:        "font matching version",
+			method:      "GET",
+			target:      assets.URL("/static/fonts/fraunces-latin-wght-normal.woff2"),
+			wantCode:    http.StatusOK,
+			contentType: "font/woff2",
+			wantCache:   "public, max-age=31536000, immutable",
 		},
 		{
 			name:        "htmx matching version",

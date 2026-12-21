@@ -24,6 +24,9 @@ func newRouter(cfg config.Config, logger *slog.Logger, h *handlers.Handlers, ass
 	r.Get("/health", h.Health)
 	r.Get("/ready", h.Ready)
 	r.Get("/", h.Home)
+	if !cfg.IsProduction() {
+		r.Get("/__design-system", h.DesignSystem)
+	}
 
 	static := http.StripPrefix("/static", newStaticHandler(assets))
 	r.Get("/static/*", static.ServeHTTP)

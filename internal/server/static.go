@@ -33,6 +33,11 @@ func newStaticHandler(assets *web.Assets) http.Handler {
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=3600")
 		}
+		// Set the font MIME type explicitly so delivery does not depend on the
+		// host's /etc/mime.types table.
+		if strings.HasSuffix(relative, ".woff2") {
+			w.Header().Set("Content-Type", "font/woff2")
+		}
 
 		fileServer.ServeHTTP(w, r)
 	})

@@ -61,6 +61,42 @@ func TestHealthEndpoints(t *testing.T) {
 	}
 }
 
+func TestDesignSystemRendersPreview(t *testing.T) {
+	h := newTestHandlers(t)
+	rec := httptest.NewRecorder()
+	h.DesignSystem(rec, httptest.NewRequest("GET", "/__design-system", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+
+	body := rec.Body.String()
+	for _, want := range []string{
+		"<!doctype html>",
+		"<title>Design System</title>",
+		"Design system",
+		"Fraunces",
+		"Manrope",
+		"IBM Plex Mono",
+		`id="typography"`,
+		`id="colour"`,
+		`id="layout"`,
+		`id="components"`,
+		`id="responsive"`,
+		`href="/static/fonts/fraunces-latin-wght-normal.woff2"`,
+		`href="/static/fonts/manrope-latin-wght-normal.woff2"`,
+		"Primary action",
+		"Needs review",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("design system preview does not contain %q", want)
+		}
+	}
+}
+
 func TestInternalServerErrorRendersPageAndFragment(t *testing.T) {
 	tests := []struct {
 		name         string

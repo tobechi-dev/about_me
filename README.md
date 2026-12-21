@@ -2,7 +2,7 @@
 
 A server-rendered engineering portfolio for a backend engineer. The final site will present independent products, backend projects, open-source work, architecture and data-flow diagrams, engineering decisions, and testing evidence.
 
-**Current status: application foundation (PR1).** This repository provides the HTTP server, rendering pipeline, static asset management, health endpoints, and build tooling. The homepage is a deliberate placeholder; the visual design system, typography, content, project pages, and diagrams are later stages.
+**Current status: design system (PR2).** The HTTP server, rendering pipeline, static asset management, health endpoints, and build tooling are complete. The visual layer now provides self-hosted typography, semantic colour and spacing tokens, foundational Templ components, and a development-only reference page at `/__design-system`. The homepage remains a deliberate placeholder; portfolio content, project pages, and diagrams are later stages.
 
 ## Technology stack
 
@@ -13,6 +13,7 @@ A server-rendered engineering portfolio for a backend engineer. The final site w
 | [Templ](https://templ.guide/) | v0.3.1118 | Type-safe server-side HTML generation |
 | [HTMX](https://htmx.org/) | 2.0.11 (vendored) | Server-driven interactions, delivered locally |
 | [Tailwind CSS](https://tailwindcss.com/) | 4.3.5 (`@tailwindcss/cli` 4.3.5) | Styling, compiled locally |
+| [Fraunces, Manrope, IBM Plex Mono](https://fontsource.org/) | Fontsource 5.3.2 | Self-hosted WOFF2 fonts (OFL-1.1) |
 | Mermaid | Not yet installed | Planned for architecture and data-flow diagrams |
 
 No frontend framework (React, Vue, Next.js, Alpine.js), database, authentication system, or CDN is used. Tailwind is compiled locally and HTMX is served from the application itself.
@@ -20,15 +21,17 @@ No frontend framework (React, Vue, Next.js, Alpine.js), database, authentication
 ## Prerequisites
 
 - Go **1.27.3** (matching `go.mod`). Templ is provided through the module's `tool` directive; a global `templ` installation is not required.
-- Node.js **20+** and npm, used only for the Tailwind build and vendoring HTMX.
+- Node.js **20+** and npm, used only for the Tailwind build and vendoring fonts and HTMX.
 - GNU Make (or a compatible `make`).
 
 ## Quick start
 
 ```sh
-make setup   # npm ci, generate Templ, compile CSS, vendor HTMX
+make setup   # npm ci, generate Templ, compile CSS, vendor fonts and HTMX
 make dev     # generate assets and run on http://localhost:8080
 ```
+
+In development, the design system reference is available at `http://localhost:8080/__design-system`. It is not registered when `APP_ENV=production`; that URL then returns the standard 404 page.
 
 Verify the running application:
 
@@ -36,6 +39,7 @@ Verify the running application:
 curl -i http://localhost:8080/health
 curl -i http://localhost:8080/ready
 curl -i http://localhost:8080/
+curl -i http://localhost:8080/__design-system
 ```
 
 `make dev` does not install a file watcher. To recompile while editing:
@@ -55,7 +59,7 @@ All configuration is read once at startup by `internal/config`. Invalid values s
 | --- | --- | --- | --- |
 | `HOST` | `0.0.0.0` | Any host/IP | Interface the HTTP listener binds to |
 | `PORT` | `8080` | Integer 1–65535 | HTTP port |
-| `APP_ENV` | `development` | `development`, `production` | Controls log format (`text`/`json`) and production-only HSTS |
+| `APP_ENV` | `development` | `development`, `production` | Controls log format (`text`/`json`), production-only HSTS, and the design system preview route |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` | Minimum structured log level |
 
 Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
@@ -78,17 +82,19 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 │   ├── assets.go                   # Embedded static files and versioned asset URLs
 │   ├── static/
 │   │   ├── css/app.css             # Compiled, minified Tailwind (generated, committed)
+│   │   ├── fonts/                  # Self-hosted WOFF2 subsets and OFL licences
 │   │   ├── images/.gitkeep         # Future images
 │   │   └── js/
 │   │       ├── htmx.min.js         # Vendored htmx 2.0.11 (generated, committed)
 │   │       └── htmx.LICENSE.txt    # htmx license
 │   └── templates/
-│       ├── components/             # Reusable Templ components (header, footer)
+│       ├── components/             # Header, footer, and foundational UI components
 │       ├── layouts/                # Document shell (base.templ) and htmx config
-│       └── pages/                  # Page content components (home, error)
+│       └── pages/                  # Home, error, and design system preview
 ├── assets/
-│   └── css/app.css                 # Tailwind source (not served directly)
+│   └── css/app.css                 # Tailwind source and design tokens (not served directly)
 ├── scripts/
+│   ├── vendor-fonts.mjs            # Copies pinned font subsets and licences
 │   └── vendor-htmx.mjs             # Copies pinned htmx from node_modules
 ├── go.mod / go.sum                 # Go dependencies; templ pinned as a Go tool
 ├── package.json / package-lock.json
@@ -103,17 +109,18 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 
 | Command | What it does |
 | --- | --- |
-| `make setup` | `npm ci`, generate Templ, compile CSS, vendor HTMX |
+| `make setup` | `npm ci`, generate Templ, compile CSS, vendor fonts and HTMX |
 | `make dev` | Generate Templ, compile CSS, and run `go run ./cmd/web` |
 | `make build` | Generate assets and build the self-contained binary at `bin/web` |
 | `make test` | Generate assets and run `go test ./...` |
 | `make generate` | Run `go tool templ generate` |
 | `make css` | Compile and minify `assets/css/app.css` into `web/static/css/app.css` |
 | `make css-watch` | Run Tailwind in watch mode |
+| `make vendor-fonts` | Copy the pinned font subsets and licences into `web/static/fonts` |
 | `make vendor-js` | Copy the pinned htmx distribution into `web/static/js` |
 | `make fmt` | Format Go files and `.templ` files |
 | `make vet` | Run `go vet ./...` |
-| `make check` | Check generated Templ/CSS and vendored htmx freshness without modifying files, verify `gofmt`, run `go vet`, and run tests |
+| `make check` | Check generated Templ/CSS and vendored font/htmx freshness without modifying files, verify `gofmt`, run `go vet`, and run tests |
 | `make clean` | Remove `bin/` build outputs |
 
 Every target runs with `sh` and fails on the first command error. `make clean` only removes `bin/`: generated Go and compiled CSS are committed source-of-truth artifacts, so removing them would break a fresh checkout.
@@ -122,10 +129,10 @@ Every target runs with `sh` and fails on the first command error. `make clean` o
 
 - `web/templates/**/*_templ.go` are committed so `go build`, `go test`, and `go vet` work immediately after cloning without running Templ.
 - `web/static/css/app.css` is committed so the embedded asset is present for a plain `go build`.
-- `web/static/js/htmx.min.js` and its license are committed so the deployed binary has no runtime download or Node dependency.
+- `web/static/fonts/` and `web/static/js/htmx.min.js` are committed with their licences so the deployed binary has no runtime download or Node dependency.
 - `bin/` and `node_modules/` are ignored.
 
-Regenerate after changing sources with `make generate` and `make css`. `make check` runs `templ generate -check`, compiles CSS to a temporary file for comparison, and verifies the vendored htmx files against the pinned package. It fails without rewriting tracked files when generated Templ/CSS output or vendored htmx is stale, including when a new `.templ` file has no generated Go file yet.
+Regenerate after changing sources with `make generate` and `make css`. `make check` runs `templ generate -check`, compiles CSS to a temporary file for comparison, and verifies the vendored font and htmx files against the pinned packages. It fails without rewriting tracked files when generated Templ/CSS output or vendored assets are stale, including when a new `.templ` file has no generated Go file yet.
 
 ## Templ workflow
 
@@ -137,8 +144,8 @@ Regenerate after changing sources with `make generate` and `make css`. `make che
   ```
 
   Commands invoke it with `go tool templ ...`, so the version is reproducible from `go.mod`/`go.sum` and no separate install step is needed.
-- `web/templates/layouts/base.templ` is the single document shell (`Base`). It takes the page title, description, content component, and an `assetURL` function so CSS and HTMX links are versioned consistently.
-- `web/templates/pages/` contains page content components. `web/templates/components/` contains reusable fragments shared by pages.
+- `web/templates/layouts/base.templ` is the single document shell (`Base`). It takes the page title, description, content component, and an `assetURL` function so CSS and HTMX links are versioned consistently. It also preloads the two variable fonts used above the fold.
+- `web/templates/pages/` contains page content components. `web/templates/components/` contains reusable fragments shared by pages; `ui.templ` and `ui.go` hold the foundational design-system components.
 - `make generate` regenerates Go code. Generated files are deterministic; running it twice leaves the working tree unchanged.
 
 ## HTMX and rendering conventions
@@ -221,7 +228,149 @@ No interactive portfolio features are implemented in this stage. The conventions
 - Source scanning is explicit. The source uses `@import "tailwindcss" source(none);` followed by `@source` globs for `web/templates/**/*.templ`, generated Go templates, `internal/**/*.go`, and `cmd/**/*.go`. This avoids relying on automatic detection or the current working directory.
 - `npm run css` / `make css` compiles; `npm run css:watch` / `make css-watch` watches.
 - The compiled CSS is embedded in the Go binary and served from `/static/css/app.css`; there is no Tailwind CDN.
-- No web fonts are downloaded and no final typography or visual system is defined here. The placeholder page uses Tailwind's default system font stack and a few neutral utilities only.
+- Design tokens are declared in `@theme static`: palette and semantic colours, font families, the responsive type scale, spacing, container widths, radii, and breakpoints. `static` keeps the complete token set in the output even when a token is referenced only from hand-written component CSS or the development preview.
+- `@layer base` sets the document typography, selection colour, visible focus outline, and reduced-motion behaviour. `@layer components` holds the small set of structural classes used by Templ components: containers, section spacing, technical labels, links, buttons, badges, surfaces, the skip link, and the htmx indicator.
+- Fonts are declared with local `@font-face` rules in the same source. No font file is fetched from Google Fonts or another CDN at runtime.
+
+## Design system
+
+The visual direction is editorial minimalism with technical precision: strong typographic hierarchy, controlled whitespace, restrained colour, hairline structure, and a light-first page with intentional dark surfaces. The system avoids decorative gradients, shadows, icon noise, and card-heavy layouts. It is implemented with the existing Tailwind/Templ architecture rather than a second styling framework.
+
+### Fonts and licensing
+
+All three families are self-hosted from `web/static/fonts/` and served from the application origin. Only Latin subsets are vendored.
+
+| Family | Files | Weights | Responsibility |
+| --- | --- | --- | --- |
+| Fraunces | `fraunces-latin-wght-normal.woff2` (variable) | 100–900 | Display type, page titles, section headings |
+| Manrope | `manrope-latin-wght-normal.woff2` (variable) | 200–800 | Body copy, interface labels, buttons |
+| IBM Plex Mono | `ibm-plex-mono-latin-400-normal.woff2`, `ibm-plex-mono-latin-500-normal.woff2` | 400, 500 | Technical metadata, build labels, status text |
+
+- Licences: **SIL Open Font License 1.1 (OFL-1.1)** for all three families. The full licence texts are vendored as `web/static/fonts/fraunces.LICENSE.txt`, `manrope.LICENSE.txt`, and `ibm-plex-mono.LICENSE.txt`.
+- Fontsource packages are pinned exactly in `package.json` (`@fontsource-variable/fraunces` 5.3.2, `@fontsource-variable/manrope` 5.3.2, `@fontsource/ibm-plex-mono` 5.3.2). `make vendor-fonts` verifies the installed versions and copies the selected files; `make check` runs the same check without writing.
+- The base layout preloads the Fraunces and Manrope WOFF2 files with `crossorigin` so they are fetched alongside the stylesheet. `font-display: swap` keeps text visible, and each family has a local serif, sans, or monospace fallback stack. The Latin-only subsets and preloads reduce transfer size and layout shift; residual fallback shift has not been measured in a real browser.
+- Update procedure:
+
+  ```sh
+  npm install --save-dev --save-exact @fontsource-variable/fraunces@<version> \
+    @fontsource-variable/manrope@<version> @fontsource/ibm-plex-mono@<version>
+  make vendor-fonts
+  make check
+  ```
+
+  Review `package.json`, `package-lock.json`, `web/static/fonts/`, and the `@font-face` declarations in `assets/css/app.css`.
+
+### Palette and semantic colour
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `ink` | `#171715` | Primary text and dark surfaces |
+| `paper` | `#F1EDE5` | Page background and light text on dark |
+| `bronze` | `#B69B79` | Rules, underlines, and decorative accents |
+| `sage` | `#777D69` | Quiet supporting tone |
+
+Semantic tokens are defined once in `@theme static` and consumed through utilities such as `bg-background`, `text-muted`, `border-border`, and `text-accent-strong`:
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `background` | `#F1EDE5` | Default page surface |
+| `foreground` | `#171715` | Primary text |
+| `muted` | `#5C584E` | Secondary copy and labels |
+| `subtle` | `#666157` | Tertiary copy |
+| `surface` | `#F7F4EE` | Default panel |
+| `surface-raised` | `#FBF9F5` | Stronger panel separation |
+| `surface-sunken` | `#E7E1D6` | Recessed areas and examples |
+| `surface-dark` | `#171715` | Base for intentional dark sections |
+| `on-dark` / `on-dark-muted` | `#F1EDE5` / `#C9C3B7` | Primary / secondary text on dark |
+| `border` | `#D5CFC3` | Hairline dividers |
+| `border-strong` | `#857C6E` | Interactive control boundaries |
+| `accent` | `#B69B79` | Decorative bronze |
+| `accent-strong` | `#6E5128` | Text-safe bronze for links |
+| `focus` | `#171715` | Keyboard focus outline; remapped on dark surfaces |
+| `action` / `on-action` | `#171715` / `#F1EDE5` | Primary action surface and text |
+| `action-hover` | `#2A2A26` | Primary action hover surface |
+| `success` / `success-surface` | `#4D5D46` / `#E2E7DC` | Positive status text / badge tint |
+| `warning` / `warning-surface` | `#7A5726` / `#EFE5D2` | Attention status text / badge tint |
+| `error` / `error-surface` | `#8B3A33` / `#F0DDD9` | Failure status text / badge tint |
+
+Contrast ratios against Paper are approximately: muted 6.07:1, subtle 5.27:1, accent-strong 6.27:1, success 6.06:1, warning 5.59:1, and error 6.54:1. Subtle remains 4.73:1 on the sunken surface. `border-strong` meets the 3:1 non-text threshold on every light surface, including the sunken surface at 3.16:1. Bronze (2.26:1) and Sage (3.65:1) are therefore never used for body copy. On `.surface-dark`, foreground, muted, subtle, accent-strong, status text, and control boundaries all retain at least 4.5:1 for text and 3:1 for non-text boundaries. These are calculated ratios; no browser accessibility audit has been run.
+
+Dark surfaces are a treatment, not a theme switch. The `.surface-dark` class remaps the semantic variables—using the `surface-dark`, `on-dark`, and `on-dark-muted` tokens where applicable—so `text-foreground`, `text-muted`, `border-border`, `outline-focus`, buttons, links, and status badges keep their contrast inside the dark area.
+
+### Typography scale
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `display` | `clamp(2.75rem, 7vw, 6rem)` | Homepage or major page title |
+| `h1` | `clamp(2.25rem, 4.5vw, 4rem)` | Page title |
+| `h2` | `clamp(1.75rem, 3vw, 2.75rem)` | Section heading |
+| `h3` | `clamp(1.375rem, 2vw, 1.875rem)` | Subsection heading |
+| `h4` | `clamp(1.125rem, 1.2vw, 1.375rem)` | Component heading |
+| `body-lg` | `clamp(1.125rem, 1vw + 0.85rem, 1.375rem)` | Lead paragraphs |
+| `body` | `clamp(1rem, 0.35vw + 0.92rem, 1.0625rem)` | Regular copy |
+| `body-sm` | `0.9375rem` | Supporting copy and interface text |
+| `caption` | `0.8125rem` | Captions and fine print |
+| `meta` | `0.75rem` | Technical metadata; pair with `.technical-label` for uppercase tracking |
+
+Body copy uses a comfortable line height and a maximum reading measure of `44rem`. Headings use `text-wrap: balance`; paragraphs use `text-wrap: pretty`.
+
+### Spacing, layout, and shape
+
+- Base rhythm: Tailwind's 4px spacing unit.
+- Layout tokens: `gutter` `clamp(1.25rem, 4vw, 2.5rem)`, `section` `clamp(4.5rem, 9vw, 8rem)`, `section-sm` `clamp(2.5rem, 5vw, 4rem)`, `stack` `1.5rem`, and `stack-lg` `2.5rem`.
+- Content widths: reading `44rem`, content `64rem`, wide `80rem`. The `Container` component applies the responsive gutter and one of these widths.
+- Breakpoint tokens: `sm` `40rem`, `md` `48rem`, `lg` `64rem`, `xl` `80rem`, and `2xl` `96rem`. Mobile is the default; tablet layouts begin at `sm`/`md`, desktop columns begin at `lg`, and the wide container reaches its `80rem` maximum at `xl`. Templates use Tailwind's `sm:`, `md:`, `lg:`, and `xl:` variants; mobile is the default.
+- Radii: `2px`, `4px`, `6px`, and `12px`, with a pill reserved for badges. Borders are a 1px hairline, or 1.5px for strong control boundaries.
+- Layering is shallow: base `0`, header `10`, skip link `50`, overlay `100`. No decorative shadows are used.
+
+### Component conventions
+
+The foundational components live in `web/templates/components/ui.templ` with their types and helpers in `ui.go`:
+
+| Component | API | Notes |
+| --- | --- | --- |
+| `Container` | `Container(width)` with children | Applies the shared gutter and reading/content/wide measure |
+| `SectionHeading` | `SectionHeading(props)` | Optional label, description, ID, and level; defaults to `h2` |
+| `Button` | `Button(props)` | `Href` renders an anchor; empty `Href` renders a native button. Primary and secondary variants |
+| `TextLink` | `TextLink(href, label)` | Inline editorial link with a bronze underline |
+| `TechnicalLabel` | `TechnicalLabel(text)` | Monospaced uppercase metadata |
+| `Badge` | `Badge(tone, label)` | Neutral, success, warning, error; always includes written status text |
+| `Divider` | `Divider()` | Hairline horizontal rule |
+| `Surface` | `Surface(tone)` with children | Default, raised, sunken, or dark; padding is composed by the caller |
+| `MetadataRow` | `MetadataRow(items)` | Semantic `dl` of label/value pairs |
+
+Components use semantic HTML, visible `:focus-visible` outlines, and a minimum 44px target for buttons. Status is communicated by text, with the coloured dot as a redundant decoration. Page templates compose these components; they do not repeat token hex values or rebuild button and badge styling.
+
+### Token workflow
+
+1. Change palette, semantic colour, type, spacing, container, radius, or breakpoint tokens in the `@theme static` block of `assets/css/app.css`.
+2. Add or adjust structural component classes in `@layer components`; use semantic utilities in `.templ` files rather than hard-coded colours.
+3. Run `make css` and commit the regenerated `web/static/css/app.css`.
+4. Run `make check`; it fails when Templ, CSS, fonts, or htmx are stale.
+5. Update the preview page and this README when a token or component convention changes.
+
+### Development preview
+
+`/__design-system` is registered only when `APP_ENV` is not `production`. It renders the actual components and complete token set in sections for typography, colour, layout, components, and responsive behaviour, including a dark-surface treatment. Swatch names and values sit beneath each colour block so labels stay legible regardless of the token colour. The route sends `Cache-Control: no-store`; production requests fall through to the standard 404 page and do not expose the preview markup.
+
+```sh
+make dev
+curl -i http://localhost:8080/__design-system
+```
+
+The preview is not linked from production navigation. It is a development reference, not a public style guide.
+
+### Accessibility notes
+
+- Text and interface colours use semantic tokens; body copy is Ink, Muted, or Subtle, never Bronze or Sage.
+- Focus is visible on all interactive elements through a 2px `:focus-visible` outline with offset; dark surfaces remap the focus token to Paper.
+- The document shell includes a keyboard skip link to `main`, and `main` is programmatically focusable.
+- Heading levels are hierarchical: one `h1` per page, `h2` section headings, and `h3`/`h4` subsections.
+- Buttons meet a 44px minimum target. Links inside body copy are exempt as inline text.
+- `prefers-reduced-motion` disables smooth scrolling and collapses transitions.
+- Fluid type and gutters avoid fixed-width overflow; the preview exercises stacked and two-column layouts.
+- Status badges pair colour with written labels and a decorative, `aria-hidden` dot.
+- No automated axe scan or real-browser visual check has been run in this environment.
 
 ## HTMX asset management
 
@@ -248,9 +397,10 @@ Static files live under `web/static/`. `web/assets.go` embeds the tree with `//g
   - URLs whose `?v=` matches the embedded content hash receive `Cache-Control: public, max-age=31536000, immutable`;
   - missing or incorrect versions receive `Cache-Control: public, max-age=3600`;
   - directory requests, including `/static/` and `/static/css`, return `404` without redirects or listings;
-  - `http.FileServer` determines MIME types from file extensions;
+  - WOFF2 files are served with an explicit `font/woff2` content type so delivery does not depend on the host MIME table; other files use `http.FileServer` extension detection;
   - only `GET` and `HEAD` are allowed.
-- Because asset URLs change when file contents change, browsers can cache versioned assets for a year without serving stale CSS or JS after a deploy.
+- Because asset URLs change when file contents change, browsers can cache versioned CSS and JS for a year without serving stale files after a deploy.
+- The font preloads use stable `/static/fonts/...` paths so they match the URLs in the stylesheet. Font requests therefore use the one-hour cache rather than the immutable versioned cache; the stylesheet that defines them is content-versioned.
 
 Build and run:
 
@@ -276,13 +426,14 @@ The process serves plain HTTP. In production, terminate TLS at a reverse proxy i
 - **Chi v5.5.0** supplies routing, request IDs, and the response writer wrapper. Security headers, panic recovery, and slog-based logging are implemented locally because the built-in equivalents do not integrate with `log/slog` or the application's header policy.
 - **Templ v0.3.1118** is required at build time (pinned as a Go tool) and at runtime (generated code imports its runtime).
 - **Tailwind CSS 4.3.5 / @tailwindcss/cli 4.3.5** use CSS-first configuration and explicit `@source` scanning; no `tailwind.config.js` is needed.
+- **@fontsource-variable/fraunces 5.3.2**, **@fontsource-variable/manrope 5.3.2**, and **@fontsource/ibm-plex-mono 5.3.2** are development dependencies used only to vendor the selected WOFF2 subsets and licences. The running Go binary serves the copied files and never depends on Node or Fontsource.
 - **htmx.org 2.0.11** is pinned in npm and vendored into the repository; the Go binary never depends on Node at runtime.
 - The module path `github.com/tobechi-dev/about_me.git` is preserved from the existing repository, including its `.git` suffix. Builds and tests work with it; renaming the module later would require updating all internal imports.
 
 ## Verification and testing
 
 ```sh
-make check    # stale Templ/CSS/htmx check, gofmt check, go vet, go test (no tracked-file rewrites)
+make check    # stale Templ/CSS/font/htmx check, gofmt check, go vet, go test (no tracked-file rewrites)
 make test     # go test ./...
 make build    # produces bin/web
 ```
@@ -293,9 +444,9 @@ The Go tests cover:
 - HTMX request and history-restore detection (`internal/htmx`);
 - request ID regeneration, structured logging fields, panic recovery/fallback handling, and security headers (`internal/middleware`);
 - complete-page, fragment, history-restore, error, no-store, retargeting, and render-failure fallback behavior (`internal/render`);
-- JSON health/readiness responses and standard 500 page/fragment rendering (`internal/handlers`);
-- route wiring, exact-version static caching, directory 404s, asset linking, local delivery of CSS/JS, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
-- embedded static files and versioned asset URLs (`web`).
+- JSON health/readiness responses, standard 500 page/fragment rendering, and the design system preview response (`internal/handlers`);
+- route wiring, development-only design system routing with a production 404, exact-version static caching, font MIME delivery, directory 404s, asset linking, local delivery of CSS/JS/fonts, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
+- embedded static files including font subsets and licences, and versioned asset URLs (`web`).
 
 Manual smoke checks:
 
@@ -304,17 +455,29 @@ curl -i http://localhost:8080/health
 curl -i http://localhost:8080/ready
 curl -i http://localhost:8080/
 curl -i -H 'HX-Request: true' http://localhost:8080/
+curl -i http://localhost:8080/__design-system
 curl -i http://localhost:8080/static/css/app.css
 curl -i http://localhost:8080/static/js/htmx.min.js
+curl -i http://localhost:8080/static/fonts/fraunces-latin-wght-normal.woff2
 curl -i http://localhost:8080/does-not-exist
+```
+
+To verify the production gate, run a second process with `APP_ENV=production` and confirm `/__design-system` returns `404` with the standard error page:
+
+```sh
+APP_ENV=production PORT=8081 ./bin/web
+curl -i http://localhost:8081/__design-system
 ```
 
 Send `SIGTERM` to a running binary to confirm it logs shutdown and exits with status 0.
 
 ## Known limitations and next stages
 
-- The homepage is placeholder content. Design system, typography, colour, portfolio content, project listing/case studies, filtering, diagrams (Mermaid), architecture notes, About, contact, and SEO are out of scope for this stage.
-- No browser/end-to-end test suite yet; verification uses Go HTTP tests plus manual `curl` and signal checks.
+- The homepage is still placeholder content. Portfolio content, project listing/case studies, filtering, diagrams (Mermaid), architecture notes, About, contact, and SEO remain later stages.
+- No browser/end-to-end test suite yet; verification uses Go HTTP tests plus manual `curl` and signal checks. The design has not been inspected in a real browser or with an automated accessibility scanner in this environment.
+- Fonts are Latin subsets only. Fraunces is vendored as the weight-axis variable file, so italic and optical-size-axis variants are not available; add and document them if a future page needs those styles.
+- The design system is light-first and does not provide user theme switching. Dark surfaces are intentional sections within a light page.
+- Font requests use stable filenames with a one-hour cache; CSS and JS use content-versioned URLs. Revisit font URL versioning if long-lived font caching becomes important.
 - The dev workflow has no integrated file watcher; use `make css-watch` and `go tool templ generate --watch` alongside `make dev`.
 - `allowEval: false` intentionally rules out eval-dependent HTMX features; revisit CSP and htmx config together if one is needed later.
 - TLS termination, proxy header trust, and any CDN/caching policy belong to deployment infrastructure and are not implemented in the process.

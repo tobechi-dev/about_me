@@ -28,8 +28,19 @@ func New(logger *slog.Logger, renderer *render.Renderer) *Handlers {
 func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 	h.renderer.Page(w, r, render.Page{
 		Title:       "Engineering Portfolio",
-		Description: "A backend engineering portfolio. The application foundation is in place; portfolio content will be added in later stages.",
+		Description: "A backend engineering portfolio. The design system foundation is in place; portfolio content will be added in later stages.",
 		Content:     pages.HomePage(),
+	})
+}
+
+// DesignSystem renders the development-only design system preview. The router
+// only registers this handler when the application is not in production.
+func (h *Handlers) DesignSystem(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	h.renderer.Page(w, r, render.Page{
+		Title:       "Design System",
+		Description: "Development-only reference for typography, colour, spacing, and foundational components.",
+		Content:     pages.DesignSystemPage(),
 	})
 }
 

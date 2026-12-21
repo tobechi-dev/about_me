@@ -26,7 +26,7 @@ func SiteHeader() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"border-b border-slate-200\"><div class=\"mx-auto flex max-w-5xl items-center justify-between px-6 py-4\"><a href=\"/\" class=\"text-sm font-semibold tracking-tight text-slate-900\">Engineering Portfolio</a> <span class=\"text-xs font-medium uppercase tracking-widest text-slate-500\">Foundation</span></div></header>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"border-b border-border\"><div class=\"container-page flex items-center justify-between gap-6 py-5\"><a href=\"/\" class=\"font-display text-h4 font-medium text-foreground\">Engineering Portfolio</a> <span class=\"technical-label hidden sm:inline\">Backend systems</span></div></header>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

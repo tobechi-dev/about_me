@@ -9,9 +9,13 @@
   "scripts": {
     "css": "tailwindcss -i ./assets/css/app.css -o ./web/static/css/app.css --minify",
     "css:watch": "tailwindcss -i ./assets/css/app.css -o ./web/static/css/app.css --watch",
+    "vendor:fonts": "node ./scripts/vendor-fonts.mjs",
     "vendor:htmx": "node ./scripts/vendor-htmx.mjs"
   },
   "devDependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
     "@tailwindcss/cli": "4.3.5",
     "htmx.org": "2.0.11",
     "tailwindcss": "4.3.5"

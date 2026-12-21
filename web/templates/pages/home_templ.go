@@ -9,6 +9,8 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import "github.com/tobechi-dev/about_me.git/web/templates/components"
+
 // HomePage is deliberately minimal. The portfolio's visual design and content
 // are separate implementation stages.
 func HomePage() templ.Component {
@@ -28,7 +30,45 @@ func HomePage() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"mx-auto flex max-w-3xl flex-col gap-6 px-6 py-24\"><p class=\"text-xs font-semibold uppercase tracking-[0.2em] text-slate-500\">Foundation stage</p><h1 class=\"text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl\">Backend engineering portfolio</h1><p class=\"max-w-2xl text-lg leading-8 text-slate-600\">The application foundation is in place. Project case studies, architecture notes, and engineering evidence will be added in later stages.</p><p class=\"text-sm text-slate-500\">Server-rendered with Go and Templ. HTMX and compiled Tailwind CSS are served locally.</p></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"section-space\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end\"><div class=\"flex flex-col gap-6\"><span class=\"technical-label\">Foundation / Design system</span><h1 class=\"text-display font-display text-balance\">Backend engineering portfolio</h1><p class=\"max-w-reading text-body-lg text-muted\">The design system foundation is in place. Project case studies, architecture notes, and engineering evidence will be added in later stages.</p><p class=\"max-w-reading text-body-sm text-subtle\">Server-rendered with Go and Templ. HTMX and compiled Tailwind CSS are served locally.</p></div><div class=\"border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.MetadataRow([]components.MetadataItem{
+				{Label: "Stack", Value: "Go / Templ / HTMX"},
+				{Label: "Styling", Value: "Tailwind CSS v4"},
+				{Label: "Assets", Value: "Self-hosted"},
+			}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = components.Container(components.ContainerWide).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

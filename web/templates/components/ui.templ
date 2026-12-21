@@ -1,0 +1,89 @@
+package components
+
+// Container centres content and applies the shared responsive gutter.
+templ Container(width ContainerWidth) {
+	<div class={ containerClass(width) }>
+		{ children... }
+	</div>
+}
+
+// SectionHeading renders a section label, heading, and optional introduction.
+// Use Level: 3 for a subsection; the default is an h2.
+templ SectionHeading(props SectionHeadingProps) {
+	<div class="flex flex-col gap-3">
+		if props.Label != "" {
+			<span class="technical-label">{ props.Label }</span>
+		}
+		if props.Level == 3 {
+			if props.ID != "" {
+				<h3 id={ props.ID } class="text-h3 font-display text-balance">{ props.Title }</h3>
+			} else {
+				<h3 class="text-h3 font-display text-balance">{ props.Title }</h3>
+			}
+		} else {
+			if props.ID != "" {
+				<h2 id={ props.ID } class="text-h2 font-display text-balance">{ props.Title }</h2>
+			} else {
+				<h2 class="text-h2 font-display text-balance">{ props.Title }</h2>
+			}
+		}
+		if props.Description != "" {
+			<p class="max-w-reading text-body text-muted">{ props.Description }</p>
+		}
+	</div>
+}
+
+// Button renders a primary or secondary action. Href makes it a link; an empty
+// Href renders a native button with type="button" unless Type says otherwise.
+templ Button(props ButtonProps) {
+	if props.Href != "" {
+		<a href={ props.Href } class={ buttonClass(props) } { props.Attrs... }>{ props.Label }</a>
+	} else {
+		<button type={ buttonType(props.Type) } class={ buttonClass(props) } disabled?={ props.Disabled } { props.Attrs... }>{ props.Label }</button>
+	}
+}
+
+// TextLink is an inline link with the shared editorial underline treatment.
+templ TextLink(href string, label string) {
+	<a href={ href } class="link">{ label }</a>
+}
+
+// TechnicalLabel renders small, monospaced technical metadata.
+templ TechnicalLabel(text string) {
+	<span class="technical-label">{ text }</span>
+}
+
+// Badge renders a status label with a decorative dot. The visible text always
+// states the status, so colour is never the only signal.
+templ Badge(tone BadgeTone, label string) {
+	<span class={ "badge " + badgeClass(tone) }>
+		<span class="badge-dot" aria-hidden="true"></span>
+		<span>{ label }</span>
+	</span>
+}
+
+// Divider renders a quiet horizontal rule.
+templ Divider() {
+	<hr class="border-0 border-t border-border"/>
+}
+
+// Surface renders a bordered surface. Add padding in the child content when a
+// card treatment is needed, so the same component can also carry full-bleed
+// sections.
+templ Surface(tone SurfaceTone) {
+	<div class={ surfaceClass(tone) }>
+		{ children... }
+	</div>
+}
+
+// MetadataRow renders semantic label/value metadata.
+templ MetadataRow(items []MetadataItem) {
+	<dl class="flex flex-wrap gap-x-8 gap-y-4">
+		for _, item := range items {
+			<div class="flex min-w-0 flex-col gap-1">
+				<dt class="technical-label">{ item.Label }</dt>
+				<dd class="break-words font-mono text-body-sm text-foreground">{ item.Value }</dd>
+			</div>
+		}
+	</dl>
+}
