@@ -24,6 +24,7 @@ func TestNewAssetsIndexesEmbeddedFiles(t *testing.T) {
 		"fonts/fraunces.LICENSE.txt",
 		"fonts/manrope.LICENSE.txt",
 		"fonts/ibm-plex-mono.LICENSE.txt",
+		"images/og-image.png",
 	} {
 		if _, err := fs.Stat(assets.FS(), path); err != nil {
 			t.Errorf("embedded asset %q: %v", path, err)
@@ -45,6 +46,11 @@ func TestAssetsURLAddsContentVersion(t *testing.T) {
 	navVersionPattern := regexp.MustCompile(`^/static/js/nav\.js\?v=[0-9a-f]{12}$`)
 	if got := assets.URL("/static/js/nav.js"); !navVersionPattern.MatchString(got) {
 		t.Errorf("URL(/static/js/nav.js) = %q, want a versioned URL", got)
+	}
+
+	ogImageVersionPattern := regexp.MustCompile(`^/static/images/og-image\.png\?v=[0-9a-f]{12}$`)
+	if got := assets.URL("/static/images/og-image.png"); !ogImageVersionPattern.MatchString(got) {
+		t.Errorf("URL(/static/images/og-image.png) = %q, want a versioned URL", got)
 	}
 
 	version, ok := assets.Version("css/app.css")

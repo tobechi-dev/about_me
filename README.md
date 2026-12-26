@@ -83,7 +83,7 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 │   ├── static/
 │   │   ├── css/app.css             # Compiled, minified Tailwind (generated, committed)
 │   │   ├── fonts/                  # Self-hosted WOFF2 subsets and OFL licences
-│   │   ├── images/.gitkeep         # Future images
+│   │   ├── images/og-image.png     # Open Graph / Twitter share image (original PNG)
 │   │   └── js/
 │   │       ├── htmx.min.js         # Vendored htmx 2.0.11 (generated, committed)
 │   │       ├── htmx.LICENSE.txt    # htmx license
@@ -145,7 +145,7 @@ Regenerate after changing sources with `make generate` and `make css`. `make che
   ```
 
   Commands invoke it with `go tool templ ...`, so the version is reproducible from `go.mod`/`go.sum` and no separate install step is needed.
-- `web/templates/layouts/base.templ` is the single document shell (`Base`). It takes the page title, description, content component, and an `assetURL` function so CSS, HTMX, and navigation script links are versioned consistently. The title and description feed the document `<title>`, meta description, and matching Open Graph tags. It also preloads the two variable fonts used above the fold.
+- `web/templates/layouts/base.templ` is the single document shell (`Base`). It takes the page title, description, optional canonical path, content component, and an `assetURL` function so CSS, HTMX, navigation script, and share-image URLs are versioned consistently. The title and description feed the document `<title>`, meta description, and matching Open Graph and Twitter Card tags. When a canonical path is supplied, the shell also emits `<link rel="canonical">` and `og:url`. The canonical origin is `https://etobechi.vercel.app` (`web/templates/layouts/layout.go`); social image URLs are absolute so crawlers can fetch them. The shell also preloads the two variable fonts used above the fold.
 - `web/templates/pages/` contains page content components. `web/templates/components/` contains reusable fragments shared by pages; `ui.templ` and `ui.go` hold the foundational design-system components. Homepage project, contribution, principle, and technology data live in `web/templates/pages/home_content.go`; `home.templ` owns their presentation.
 - `make generate` regenerates Go code. Generated files are deterministic; running it twice leaves the working tree unchanged.
 
@@ -434,7 +434,8 @@ The preview is not linked from production navigation. It is a development refere
 
 Static files live under `web/static/`. `web/assets.go` embeds the tree with `//go:embed static`; the compiled binary does not depend on the working directory or a separate static file deployment.
 
-- `web.Assets.URL("/static/...")` hashes each embedded file at startup (12 hex characters of SHA-256) and returns `/static/...?v=<hash>`. The base layout uses this for CSS, HTMX, and the navigation script.
+- `web.Assets.URL("/static/...")` hashes each embedded file at startup (12 hex characters of SHA-256) and returns `/static/...?v=<hash>`. The base layout uses this for CSS, HTMX, the navigation script, and the Open Graph / Twitter share image.
+- `web/static/images/og-image.png` is the unmodified 1448×1086 PNG used for `og:image` and `twitter:image` (`summary_large_image`). Metadata declares its MIME type, dimensions, alt text, and the production canonical URL (`https://etobechi.vercel.app/`).
 - `internal/server/static.go` serves `/static/*` from the embedded filesystem:
   - URLs whose `?v=` matches the embedded content hash receive `Cache-Control: public, max-age=31536000, immutable`;
   - missing or incorrect versions receive `Cache-Control: public, max-age=3600`;
@@ -486,10 +487,10 @@ The Go tests cover:
 - HTMX request and history-restore detection (`internal/htmx`);
 - request ID regeneration, structured logging fields, panic recovery/fallback handling, and security headers (`internal/middleware`);
 - complete-page, fragment, history-restore, error, no-store, retargeting, and render-failure fallback behavior (`internal/render`);
-- homepage content, heading count, matching title/description/Open Graph metadata, navigation anchors, responsive header markup and ARIA wiring, and verified external destinations (`internal/handlers`);
+- homepage content, heading count, matching title/description/canonical/Open Graph/Twitter metadata, navigation anchors, responsive header markup and ARIA wiring, and verified external destinations (`internal/handlers`);
 - JSON health/readiness responses, standard 500 page/fragment rendering, and the design system preview response (`internal/handlers`);
 - route wiring, development-only design system routing with a production 404, exact-version static caching, font MIME delivery, directory 404s, asset linking, local delivery of CSS/JS/fonts including the navigation script, 404/405 handling, production HSTS, and server shutdown on context cancellation (`internal/server`);
-- embedded static files including font subsets, licences, and the navigation script, versioned asset URLs, and compiled CSS navigation/reduced-motion states (`web`).
+- embedded static files including font subsets, licences, the navigation script, and the share image, versioned asset URLs, and compiled CSS navigation/reduced-motion states (`web`).
 
 Manual smoke checks:
 
@@ -502,6 +503,7 @@ curl -i http://localhost:8080/__design-system
 curl -i http://localhost:8080/static/css/app.css
 curl -i http://localhost:8080/static/js/htmx.min.js
 curl -i http://localhost:8080/static/js/nav.js
+curl -i http://localhost:8080/static/images/og-image.png
 curl -i http://localhost:8080/static/fonts/fraunces-latin-wght-normal.woff2
 curl -i http://localhost:8080/does-not-exist
 ```
@@ -526,4 +528,4 @@ Send `SIGTERM` to a running binary to confirm it logs shutdown and exits with st
 - The dev workflow has no integrated file watcher; use `make css-watch` and `go tool templ generate --watch` alongside `make dev`.
 - `allowEval: false` intentionally rules out eval-dependent HTMX features; revisit CSP and htmx config together if one is needed later.
 - TLS termination, proxy header trust, and any CDN/caching policy belong to deployment infrastructure and are not implemented in the process.
-- A favicon, canonical URL, and social share image are not included; Open Graph title and description metadata are.
+- A favicon is not included. The canonical origin is hard-coded to the production Vercel domain, so update `siteOrigin` in `web/templates/layouts/layout.go` if the primary domain changes. The share image is a 4:3 illustration; some social crawlers crop or letterbox images that are not close to 1.91:1.

@@ -98,12 +98,12 @@ func TestHomeRendersPortfolioContent(t *testing.T) {
 		}
 	}
 
-	// The document title, meta description, and Open Graph values must agree.
-	if got := strings.Count(body, wantTitle); got != 2 {
-		t.Errorf("title appears %d times, want 2 (title and og:title)", got)
+	// The document title, meta description, Open Graph, and Twitter values must agree.
+	if got := strings.Count(body, wantTitle); got != 3 {
+		t.Errorf("title appears %d times, want 3 (title, og:title, and twitter:title)", got)
 	}
-	if got := strings.Count(body, wantDescription); got != 2 {
-		t.Errorf("description appears %d times, want 2 (description and og:description)", got)
+	if got := strings.Count(body, wantDescription); got != 3 {
+		t.Errorf("description appears %d times, want 3 (description, og:description, and twitter:description)", got)
 	}
 	if got := strings.Count(body, "<h1"); got != 1 {
 		t.Errorf("homepage has %d h1 elements, want 1", got)
@@ -121,8 +121,9 @@ func TestHomeRendersPortfolioContent(t *testing.T) {
 		t.Error("homepage contains a placeholder href=\"#\" link")
 	}
 
-	// External links must be limited to verified project and profile
-	// destinations. Internal links are checked through the section ids above.
+	// External anchors must be limited to verified project and profile
+	// destinations. Internal links are checked through the section ids above;
+	// canonical and social metadata URLs are checked separately.
 	allowedExternal := map[string]bool{
 		"https://paidink.app":                              true,
 		"https://plughub.devs.li/":                         true,
@@ -132,7 +133,7 @@ func TestHomeRendersPortfolioContent(t *testing.T) {
 		"https://github.com/tobechi-dev":                   true,
 	}
 	seenExternal := map[string]bool{}
-	linkPattern := regexp.MustCompile(`href="(https?://[^"]+)"`)
+	linkPattern := regexp.MustCompile(`<a\b[^>]*\bhref="(https?://[^"]+)"`)
 	for _, match := range linkPattern.FindAllStringSubmatch(body, -1) {
 		href := match[1]
 		if !allowedExternal[href] {
@@ -144,6 +145,47 @@ func TestHomeRendersPortfolioContent(t *testing.T) {
 		if !seenExternal[href] {
 			t.Errorf("homepage is missing external link %q", href)
 		}
+	}
+}
+
+func TestHomeRendersSocialMetadata(t *testing.T) {
+	h := newTestHandlers(t)
+	rec := httptest.NewRecorder()
+	h.Home(rec, httptest.NewRequest("GET", "/", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+
+	for _, want := range []string{
+		`<link rel="canonical" href="https://etobechi.vercel.app/">`,
+		`<meta property="og:type" content="website">`,
+		`<meta property="og:site_name" content="Tobechi">`,
+		`<meta property="og:locale" content="en_US">`,
+		`<meta property="og:url" content="https://etobechi.vercel.app/">`,
+		`<meta property="og:image:type" content="image/png">`,
+		`<meta property="og:image:width" content="1448">`,
+		`<meta property="og:image:height" content="1086">`,
+		`<meta property="og:image:alt" content="Hand-drawn portrait of a person resting their face on their hand, wearing a yellow cross necklace.">`,
+		`<meta name="twitter:card" content="summary_large_image">`,
+		`<meta name="twitter:image:alt" content="Hand-drawn portrait of a person resting their face on their hand, wearing a yellow cross necklace.">`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("homepage metadata does not contain %q", want)
+		}
+	}
+
+	ogImage := regexp.MustCompile(`<meta property="og:image" content="(https://etobechi\.vercel\.app/static/images/og-image\.png\?v=[0-9a-f]{12})">`).FindStringSubmatch(body)
+	if ogImage == nil {
+		t.Fatal("homepage is missing the fully qualified versioned og:image metadata")
+	}
+	twitterImage := regexp.MustCompile(`<meta name="twitter:image" content="(https://etobechi\.vercel\.app/static/images/og-image\.png\?v=[0-9a-f]{12})">`).FindStringSubmatch(body)
+	if twitterImage == nil {
+		t.Fatal("homepage is missing the fully qualified versioned twitter:image metadata")
+	}
+	if ogImage[1] != twitterImage[1] {
+		t.Errorf("og:image = %q, twitter:image = %q; want the same URL", ogImage[1], twitterImage[1])
 	}
 }
 

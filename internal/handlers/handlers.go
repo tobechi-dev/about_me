@@ -27,9 +27,10 @@ func New(logger *slog.Logger, renderer *render.Renderer) *Handlers {
 // requests, as a content fragment.
 func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 	h.renderer.Page(w, r, render.Page{
-		Title:       "Tobechi | Backend Engineer",
-		Description: "Backend engineer building backend systems, APIs, integrations, data workflows, and reusable infrastructure. Selected work, engineering approach, and contact.",
-		Content:     pages.HomePage(),
+		Title:         "Tobechi | Backend Engineer",
+		Description:   "Backend engineer building backend systems, APIs, integrations, data workflows, and reusable infrastructure. Selected work, engineering approach, and contact.",
+		CanonicalPath: "/",
+		Content:       pages.HomePage(),
 	})
 }
 

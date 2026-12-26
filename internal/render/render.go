@@ -18,11 +18,13 @@ import (
 )
 
 // Page describes a complete HTML page. Content is reused verbatim for both
-// complete-page and fragment responses.
+// complete-page and fragment responses. CanonicalPath is a root-relative path
+// such as "/"; leave it empty to omit canonical and og:url metadata.
 type Page struct {
-	Title       string
-	Description string
-	Content     templ.Component
+	Title         string
+	Description   string
+	CanonicalPath string
+	Content       templ.Component
 }
 
 // Renderer renders pages and error responses. It is safe for concurrent use.
@@ -60,7 +62,7 @@ func (r *Renderer) Status(w http.ResponseWriter, req *http.Request, status int, 
 
 	component := page.Content
 	if !fragment {
-		component = layouts.Base(page.Title, page.Description, page.Content, r.assets.URL)
+		component = layouts.Base(page.Title, page.Description, page.CanonicalPath, page.Content, r.assets.URL)
 	}
 
 	header := w.Header()

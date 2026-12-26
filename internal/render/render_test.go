@@ -33,16 +33,24 @@ func TestPageRendersCompleteDocument(t *testing.T) {
 	req := httptest.NewRequest("GET", "/", nil)
 
 	r.Page(rec, req, Page{
-		Title:       "Test title",
-		Description: "Test description",
-		Content:     pages.HomePage(),
+		Title:         "Test title",
+		Description:   "Test description",
+		CanonicalPath: "/",
+		Content:       pages.HomePage(),
 	})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"<!doctype html>", "<title>Test title</title>", `content="Test description"`, `id="main"`} {
+	for _, want := range []string{
+		"<!doctype html>",
+		"<title>Test title</title>",
+		`content="Test description"`,
+		`id="main"`,
+		`<link rel="canonical" href="https://etobechi.vercel.app/">`,
+		`<meta property="og:url" content="https://etobechi.vercel.app/">`,
+	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
 		}
@@ -178,8 +186,12 @@ func TestErrorForOrdinaryRequestRendersCompletePage(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "<!doctype html>") {
+	body := rec.Body.String()
+	if !strings.Contains(body, "<!doctype html>") {
 		t.Error("ordinary error response is not a complete document")
+	}
+	if strings.Contains(body, `rel="canonical"`) || strings.Contains(body, `property="og:url"`) {
+		t.Error("error response should not claim a canonical URL")
 	}
 	if got := rec.Header().Get(htmx.RetargetResponseHeader); got != "" {
 		t.Errorf("HX-Retarget = %q, want empty for ordinary request", got)

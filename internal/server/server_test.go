@@ -100,6 +100,10 @@ func TestHomeRendersCompletePageAndVersionedAssets(t *testing.T) {
 	if !navPattern.MatchString(body) {
 		t.Error("homepage does not load a versioned local navigation script")
 	}
+	ogImagePattern := regexp.MustCompile(`property="og:image" content="https://etobechi\.vercel\.app/static/images/og-image\.png\?v=[0-9a-f]{12}"`)
+	if !ogImagePattern.MatchString(body) {
+		t.Error("homepage does not include the fully qualified versioned og:image URL")
+	}
 	if strings.Contains(body, "unpkg.com") || strings.Contains(body, "cdn.") {
 		t.Error("homepage references an external CDN")
 	}
@@ -258,6 +262,24 @@ func TestStaticAssets(t *testing.T) {
 			contentType: "javascript",
 			wantBody:    "site-menu-toggle",
 			wantCache:   "public, max-age=3600",
+		},
+		{
+			name:        "og image unversioned",
+			method:      "GET",
+			target:      "/static/images/og-image.png",
+			wantCode:    http.StatusOK,
+			contentType: "image/png",
+			wantBody:    "\x89PNG\r\n\x1a\n",
+			wantCache:   "public, max-age=3600",
+		},
+		{
+			name:        "og image matching version",
+			method:      "GET",
+			target:      assets.URL("/static/images/og-image.png"),
+			wantCode:    http.StatusOK,
+			contentType: "image/png",
+			wantBody:    "\x89PNG\r\n\x1a\n",
+			wantCache:   "public, max-age=31536000, immutable",
 		},
 		{
 			name:        "head css",
