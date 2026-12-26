@@ -13,7 +13,7 @@ help:
 		'Usage: make <target>' \
 		'' \
 		'  setup      Install Node dependencies, generate Templ, compile CSS, vendor fonts and htmx' \
-		'  dev        Generate Templ, compile CSS, and run the app (go run ./cmd/web)' \
+		'  dev        Generate Templ, compile CSS, and run the app (go run ./cmd/server)' \
 		'  build      Generate assets and build the self-contained binary at bin/web' \
 		'  test       Generate assets and run all Go tests' \
 		'  generate   Regenerate *_templ.go from *.templ' \
@@ -34,11 +34,11 @@ node_modules: package.json package-lock.json
 setup: node_modules generate css vendor-fonts vendor-js
 
 dev: generate css
-	$(GO) run ./cmd/web
+	$(GO) run ./cmd/server
 
 build: generate css
 	@mkdir -p $(BIN_DIR)
-	$(GO) build -trimpath -ldflags "-s -w" -o $(BINARY) ./cmd/web
+	$(GO) build -trimpath -ldflags "-s -w" -o $(BINARY) ./cmd/server
 
 test: generate css
 	$(GO) test ./...

@@ -69,7 +69,7 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 ```text
 .
 ├── cmd/
-│   └── web/
+│   └── server/
 │       └── main.go                 # Entry point, signal handling, logger setup
 ├── internal/
 │   ├── config/                     # Environment loading and validation
@@ -111,7 +111,7 @@ Example: `PORT=9090 APP_ENV=production LOG_LEVEL=warn ./bin/web`
 | Command | What it does |
 | --- | --- |
 | `make setup` | `npm ci`, generate Templ, compile CSS, vendor fonts and HTMX |
-| `make dev` | Generate Templ, compile CSS, and run `go run ./cmd/web` |
+| `make dev` | Generate Templ, compile CSS, and run `go run ./cmd/server` |
 | `make build` | Generate assets and build the self-contained binary at `bin/web` |
 | `make test` | Generate assets and run `go test ./...` |
 | `make generate` | Run `go tool templ generate` |
